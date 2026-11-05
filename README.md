@@ -92,10 +92,12 @@ The **Code Map** goes from functional areas to files to a single symbol, marks r
 
 ```bash
 cp .env.example .env        # optional: add ANTHROPIC_API_KEY or OPENAI_API_KEY to enable AI features
-docker compose up --build   # then open http://brody.localhost
+scripts/brody.sh up         # or `brody up` once the helper is on your PATH (see below); `brody down` stops it
 ```
 
-The image (Node 24, non-root, all capabilities dropped) includes Ruff for Python analysis and a Lean 4 toolchain for formal verification, and keeps its SQLite database in the `brody-data` volume.
+`brody up` is `docker compose up --build` with the usual snags handled: if Docker is installed but not running it starts Docker Desktop (or OrbStack, Colima, or the Docker service on Linux) and waits for the engine; if port 80 is taken it publishes on http://brody.localhost:8080 instead; if a local `start brody` still holds port 3003 it stops it first. It then builds the image, waits for the container's health check and opens http://brody.localhost. Running `docker compose up --build` yourself works just the same once Docker is running.
+
+The image (Node 24, non-root, all capabilities dropped) includes Ruff for Python analysis and a Lean 4 toolchain for formal verification, and keeps its SQLite database in the `brody-data` volume, so rebuilding never loses data.
 
 ### Local
 
@@ -120,10 +122,11 @@ Settings are read from the shell first, then `.env.local`, then `.env`, by `npm 
 ```bash
 start brody             # builds if needed, starts in the background and opens the browser
 brody stop              # also: brody status | restart | logs | open
+brody up                # the same in Docker (starts Docker if needed); brody down stops the container
 start brody --no-open   # or set BRODY_OPEN=0
 ```
 
-On macOS and Linux, `start brody` and `brody` point at `scripts/brody.sh`; install them elsewhere with `ln -s "$(pwd)/scripts/brody.sh" ~/.local/bin/brody`. Inside the repository, `npm run brody` does the same. Logs are in `data/brody.log`.
+On macOS and Linux, `start brody` and `brody` point at `scripts/brody.sh`; install them elsewhere with `ln -s "$(pwd)/scripts/brody.sh" ~/.local/bin/brody`. Inside the repository, `npm run brody` (for example `npm run brody -- up`) does the same. `brody status` and `brody logs` report whichever Brody is running, local or Docker. Local logs are in `data/brody.log`.
 
 ### Command line
 
