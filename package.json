@@ -14,6 +14,7 @@
     "test:e2e": "npm run build && playwright test",
     "worker": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/worker.mts",
     "analyze": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/analyze.mts",
+    "verify:crypto": "node tools/verify-crypto.mjs",
     "verify:ai": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/verify-ai.mts",
     "db:generate": "drizzle-kit generate",
     "benchmark": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/benchmark.mts",

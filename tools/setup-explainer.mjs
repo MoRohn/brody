@@ -104,8 +104,10 @@ else { miss("No local voice: install one so videos can be narrated without a clo
 
 // Manim.
 const py = venvPython(VENV);
-if (fs.existsSync(py) && sh(py, ["-c", "import manim, manimpango"]).ok) {
-  ok(`Manim ${sh(py, ["-c", "import manim; print(manim.__version__)"]).out.trim()} in ${VENV}`);
+const probe = ["-c", "import manim, manimpango; print(manim.__version__)"];
+const existing = fs.existsSync(py) && sh(py, probe);
+if (existing && existing.ok) {
+  ok(`Manim ${existing.out.trim()} in ${VENV}`);
   process.exit(0);
 }
 
@@ -149,6 +151,13 @@ if (uv) {
   installed = sh(basePython[0], [...basePython.slice(1), "-m", "venv", VENV], stream).ok && sh(py, ["-m", "pip", "install", "--quiet", `manim==${MANIM_VERSION}`], stream).ok;
 }
 if (!installed) { miss("The Manim install failed (see the output above)."); process.exit(4); }
-if (!sh(py, ["-c", "import manim, manimpango"]).ok) { miss("Manim was installed but does not import (see the output above)."); process.exit(4); }
-ok(`Manim ${sh(py, ["-c", "import manim; print(manim.__version__)"]).out.trim()} installed. Brody finds it automatically (or set MANIM_PYTHON=${py}).`);
+// First import initializes compiled dependencies and local caches. Charge that to the
+// install phase only. Keep ordinary startup probes bounded to 20 seconds.
+const firstImport = sh(py, probe, { timeout: 120_000 });
+if (!firstImport.ok) {
+  miss(firstImport.status === null ? "Could not complete the initial Manim import within two minutes." : "Manim was installed but does not import.");
+  if (firstImport.out) hint(firstImport.out.trim().slice(-500));
+  process.exit(4);
+}
+ok(`Manim ${firstImport.out.trim()} installed. Brody finds it automatically (or set MANIM_PYTHON=${py}).`);
 process.exit(0);

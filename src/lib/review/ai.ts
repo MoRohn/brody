@@ -118,6 +118,7 @@ export async function runAiReview(opts: {
   meter: UsageMeter;
   projectId: string;
   files: LoadedFile[];
+  contracts?: FindingDraft[];
   arch: Architecture;
   onProgress?: (msg: string) => void;
   isCancelled?: () => boolean;
@@ -189,6 +190,23 @@ export async function runAiReview(opts: {
       remaining -= item.text.length + count*10 + e.path.length + 110;
       items.push(item);
     }
+    // Add literal assertions to spare space only. Never create a new batch or
+    // disclose the proposed verdict to the independent reviewer.
+    if (pass.key === "reliability" && items.length) {
+      const selectedPaths = new Set(items.map(e => e.path));
+      const testPaths = new Set(files.filter(f => f.isTest).map(f => f.path));
+      let room = Math.min(remaining, 3500);
+      for (const d of opts.contracts ?? []) {
+        if (!d.filePath || !selectedPaths.has(d.filePath)) continue;
+        for (const ref of d.investigation?.support ?? []) {
+          if (!testPaths.has(ref.path) || items.some(e => e.path === ref.path && e.startLine === ref.startLine)) continue;
+          const size = ref.quote.length + ref.path.length + 140 + (1+ref.endLine-ref.startLine)*10;
+          if (size > room) continue;
+          items.push({...ref,text:ref.quote,label:"test contract"});
+          room -= size;
+        }
+      }
+    }
     if (!items.length) { stat.failed++; return; }
     const ev = renderEvidence(items, available);
     const prompt = `Review the following files for: ${pass.categories.join(", ")}.
@@ -204,7 +222,7 @@ Rules for the answer:
 - Check explicit contracts against callers, schemas, tests and implementations. Give the strongest "alternative" explanation and one "missingFact" question most likely to overturn the claim.
 - Report only defects you can point to in the code above. Prefer fewer, well-evidenced findings over many speculative ones. Return an empty list if nothing qualifies.
 - "path" must be one of the file paths above. startLine/endLine must be line numbers shown in the excerpt.
-- "evidenceQuote" must be copied verbatim from the cited lines (at most 300 characters, single or multiple lines).
+- "evidenceQuote" must contain complete lines copied verbatim, including indentation, from the cited range (at most 300 characters, single or multiple lines).
 - Use confidence "Low" when reachability with untrusted input, or the caller behaviour, cannot be established from the material shown.
 - Do not report style preferences. Do not report issues in test files unless they hide real failures.
 - "businessImpact" must be a realistic, modest consequence in product terms, or an empty string when there is none. Do not exaggerate.

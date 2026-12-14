@@ -31,7 +31,7 @@ const CI_HINTS = [/^\.github\/workflows\//i, /^\.gitlab-ci\.yml$/i, /^\.circleci
 
 const INFRA_HINTS = [/dockerfile/i, /docker-compose.*\.ya?ml$/i, /compose\.ya?ml$/i, /\.tf$/i, /\.tfvars$/i, /\/k8s\//i, /\/kubernetes\//i, /\/helm\//i, /\/charts\//i, /\/terraform\//i, /\/infra(structure)?\//i, /\/deploy(ment)?\//i, /serverless\.ya?ml$/i, /^\.dockerignore$/i, /nginx\.conf$/i, /ansible/i, /pulumi/i, /cdk\.json$/i, /skaffold\.ya?ml$/i, /^\.platform\//i, /^\.ebextensions\//i, /^Procfile$/];
 
-const TEST_HINTS = [/(^|\/)(tests?|__tests__|spec|specs|e2e|cypress|__mocks__|fixtures?)\//i, /\.(test|spec)\.[cm]?[jt]sx?$/i, /_test\.go$/i, /^test_.*\.py$/i, /_test\.py$/i, /tests?\.py$/i, /_spec\.rb$/i, /Tests?\.(java|kt|cs|swift)$/i, /\.test\.py$/i, /conftest\.py$/i, /testing\//i];
+const TEST_HINTS = [/(^|\/)(test|spec)\.[cm]?[jt]sx?$/i, /(^|\/)(tests?|__tests__|spec|specs|e2e|cypress|__mocks__|fixtures?)\//i, /\.(test|spec)\.[cm]?[jt]sx?$/i, /_test\.go$/i, /^test_.*\.py$/i, /_test\.py$/i, /tests?\.py$/i, /_spec\.rb$/i, /Tests?\.(java|kt|cs|swift)$/i, /\.test\.py$/i, /conftest\.py$/i, /testing\//i];
 
 const DOC_HINTS = [/\.(md|mdx|markdown|rst|adoc|txt)$/i, /^docs?\//i, /^license/i, /^readme/i, /^changelog/i, /^contributing/i, /^code_of_conduct/i, /^authors/i, /^notice/i];
 

@@ -118,15 +118,17 @@ export async function verifyWithAI(opts: {
   const result = [...opts.candidates];
   await mapLimit(batches, config.ai.concurrency, async (batch) => {
     if (opts.isCancelled?.()) return;
-    const blocks = batch.map(({ c }, n) => {
+    const visible = batch.map(({ c }, n) => {
       const f = ctx.filesByPath.get(c.filePath ?? "");
       const start = Math.max(1, (c.startLine ?? 1) - 12);
       const end = Math.min(f?.lines ?? 1, (c.endLine ?? 1) + 20);
       const enclosing = ctx.symbols.filter((s) => s.filePath === c.filePath && s.startLine <= (c.startLine ?? 0) && s.endLine >= (c.endLine ?? 0)).sort((a, b) => a.endLine - a.startLine - (b.endLine - b.startLine))[0];
       const callers = enclosing ? ctx.rels.filter((r) => r.targetId === enclosing.id && ["CALLS", "ROUTES_TO", "USES"].includes(r.kind)).slice(0, 6).map((r) => `${r.kind} from ${r.filePath ?? "?"}:${r.line ?? "?"}`) : [];
       const ev = renderEvidence([...(c.investigation?.context ?? []).map(x => ({...x,text:x.quote})), { path: c.filePath ?? "", startLine: start, endLine: end, text: f?.text ? sliceLines(f.text, start, end) : "" }], Math.min(6000, Math.floor(budget / batch.length)));
-      return `### Candidate ${n}\nTitle: ${c.title}\nCategory: ${c.category}; claimed severity: ${c.severity}; confidence: ${c.confidence}\nClaim: ${c.whatHappens}\nDecisive question: ${c.investigation?.question ?? "Which contract applies?"}\nConsider: ${c.investigation?.alternative ?? "Caller preconditions"}\nWhy it matters: ${c.whyItMatters}\nCited lines: ${c.filePath}:${c.startLine}-${c.endLine}\nKnown callers of the enclosing code: ${callers.length ? callers.join("; ") : "none found in repository index"}\n${ev.text}`;
-    }).join("\n\n");
+      const text = `### Candidate ${n}\nTitle: ${c.title}\nCategory: ${c.category}; claimed severity: ${c.severity}; confidence: ${c.confidence}\nClaim: ${c.whatHappens}\nDecisive question: ${c.investigation?.question ?? "Which contract applies?"}\nConsider: ${c.investigation?.alternative ?? "Caller preconditions"}\nWhy it matters: ${c.whyItMatters}\nCited lines: ${c.filePath}:${c.startLine}-${c.endLine}\nKnown callers of the enclosing code: ${callers.length ? callers.join("; ") : "none found in repository index"}\n${ev.text}`;
+      return {text, included:ev.included};
+    });
+    const blocks = visible.map(x=>x.text).join("\n\n");
     const prompt = `You are auditing candidate code-review findings produced by another reviewer. Be sceptical: your job is to remove false positives.
 
 For each candidate decide:
@@ -150,7 +152,8 @@ ${untrusted(blocks)}`;
         if (!ref?.quote || ref.quote.length > 1000) continue;
         const found = verifyDeterministic({...cur, confidence:"High", filePath:ref.path, evidence:ref.quote,patch:undefined},ctx);
         const excerpt = found?.investigation?.support[0];
-        if (!excerpt || !blocks.includes(ref.path) || !excerpt.quote.split("\n").every(l => blocks.includes(l))) continue;
+        if (!excerpt || !visible[v.index].included.some(e => e.path === excerpt.path && e.startLine <= excerpt.startLine &&
+            e.endLine >= excerpt.endLine && e.text.split("\n").slice(excerpt.startLine-e.startLine,excerpt.endLine-e.startLine+1).join("\n") === excerpt.quote)) continue;
         if ("expectation" in ref && typeof ref.expectation === "string") {
           investigation.expected = masked(ref.expectation);
           investigation.source = `${excerpt.path}:${excerpt.startLine} (model interpretation)`;

@@ -1,3 +1,4 @@
+import { exampleDecisions } from "./examples";
 import { configurationContracts } from "./contracts";
 import { eq } from "drizzle-orm";
 import type { FileChecks } from "../parse/types";
@@ -14,7 +15,7 @@ import { formalAvailability, runFormalVerification, type FormalReport } from "..
 import { newId } from "../util/ids";
 import { investigate, record, addProof, masked } from "./investigate";
 import { investigationSchema } from "./evidence";
-import { checkPatch } from "./patch";
+import { applyUnifiedDiff, checkPatch } from "./patch";
 import { unitDecisions } from "./units";
 import { runAiReview } from "./ai";
 import { assignCodes, dedupe, verifyDeterministic, verifyWithAI } from "./verify";
@@ -113,15 +114,16 @@ export async function runReview(opts: {
   const ctx = { filesByPath, symbols, rels };
 
   const decisions = await unitDecisions(ctx,opts.isCancelled);
+  decisions.push(...exampleDecisions(ctx, opts.isCancelled));
   decisions.push(...await configurationContracts(ctx,stat.assurance.controls,opts.isCancelled));
-  stat.analyzers.push({name:"brody-contracts", status:"ran", findings:decisions.length, detail:"Checked typed unit conversions and local configuration contracts."});
+  stat.analyzers.push({name:"brody-contracts", status:"ran", findings:decisions.length, detail:"Checked typed unit conversions, numeric test examples and local configuration contracts."});
   stat.drafts.push(...decisions);
   let aiDrafts: FindingDraft[] = [];
   let passes: { key: string; label: string; calls: number; findings: number; failed: number }[] = [];
   let reviewedFiles = 0;
   if (provider && !opts.isCancelled?.()) {
     opts.onStage?.("review");
-    const ai = await runAiReview({ provider, meter, projectId, files, arch, onProgress: opts.onProgress, isCancelled: opts.isCancelled });
+    const ai = await runAiReview({ provider, meter, projectId, files, arch, contracts: decisions, onProgress: opts.onProgress, isCancelled: opts.isCancelled });
     aiDrafts = ai.drafts;
     passes = ai.passes;
     reviewedFiles = ai.reviewedFiles.length;
@@ -142,7 +144,12 @@ export async function runReview(opts: {
   for (const d of ranked.slice(0,config.ai.maxFindingsVerified)) {
     if (opts.isCancelled?.()) break;
     d.investigation ??= record(d,ctx);
-    await investigate(d,projectId,ctx);
+    const examples = decisions.find(c => c.analyzer === "brody-contracts/examples" && c.filePath === d.filePath &&
+      d.startLine && c.startLine! <= d.startLine && c.endLine! >= d.startLine);
+    if (examples?.investigation) {
+      d.investigation.context.push(...examples.investigation.support.filter(s => s.path !== d.filePath).slice(0,8));
+      d.investigation.edges.push(...examples.investigation.edges);
+    } else await investigate(d,projectId,ctx);
   }
 
   // Formal verification: Lean settles the claims it can model (a proof outranks an opinion) and hunts for defects in the
@@ -178,6 +185,21 @@ export async function runReview(opts: {
     d.investigation ??= record(d,ctx);
     addProof(d,formal);
     if (d.investigation.verdict === "unresolved") d.verification = "needs_verification";
+  }
+  // Merge a model hypothesis only when the proposed edit reproduces the
+  // exact correction for this contract. Overlapping lines alone are ambiguous.
+  for (const c of candidates) {
+    if (c.category !== "Correctness" || !c.patch || c.investigation?.match !== "exact" || !c.filePath) continue;
+    const original = filesByPath.get(c.filePath)?.text;
+    if (!original) continue;
+    const proposed = applyUnifiedDiff(original,c.patch);
+    if (!proposed.ok) continue;
+    const same = decisions.filter(d => d.filePath === c.filePath && d.patch && d.investigation?.verdict === "defect" &&
+      d.startLine! <= c.endLine! && c.startLine! <= d.endLine! && applyUnifiedDiff(original,d.patch).result === proposed.result);
+    if (same.length === 1) {
+      c.investigation.cause = same[0].investigation!.cause;
+      c.investigation.opinions.push(masked(c.whatHappens));
+    }
   }
   const merged = dedupe(all);
   for (const d of merged) {

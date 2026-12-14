@@ -1,3 +1,4 @@
+import { exampleDecisions } from "./examples";
 import { scanText } from "../analysis/rules";
 import type { LoadedFile } from "../graph/build";
 import { grammarKeyFor, parseWithTreeSitter } from "../parse/treesitter";
@@ -109,6 +110,17 @@ export async function checkPatch(d: FindingDraft, file: LoadedFile, ctx?: Verify
     const results = await unitDecisions(ctx,undefined,{...file,text});
     if (!results.some(r => r.investigation?.cause === d.investigation?.cause && r.investigation?.verdict === "correct" &&
       r.investigation?.assertion === d.investigation?.assertion)) return fail("The original unit contract did not pass.");
+  } else if (d.analyzer === "brody-contracts/examples" && ctx) {
+    const filesByPath = new Map(ctx.filesByPath);
+    filesByPath.set(file.path, {...file,text});
+    const result = exampleDecisions({...ctx,filesByPath}).find(r => r.filePath === file.path &&
+      r.investigation?.cause === d.investigation?.cause);
+    const examples = (e?: Investigation) => e?.support.filter(s => ctx.filesByPath.get(s.path)?.isTest)
+      .map(s => JSON.stringify(s)).sort();
+    if (result?.investigation?.verdict !== "correct" ||
+        JSON.stringify(examples(result.investigation)) !== JSON.stringify(examples(d.investigation)))
+      return fail("The correction did not satisfy the same numeric examples.");
+    return {applies:true, staticCheck:"passed", behaviorTested:false, reason:result.whatHappens};
   } else if (d.analyzer?.startsWith("brody-rules/")) {
     if (!before.some(b => b.analyzer === d.analyzer && b.startLine === d.startLine) || after.some(a => a.analyzer === d.analyzer))
       return fail("The original rule did not clear.");

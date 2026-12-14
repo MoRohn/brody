@@ -36,9 +36,13 @@ describe("fix prompt for a real review", () => {
   }, 120_000);
 
   it("lists every open finding, ordered by severity, with its fix and the ground rules", () => {
-    const rows = getDb().select().from(schema.findings).where(eq(schema.findings.projectId, projectId)).all().filter((f) => f.verification !== "rejected");
+    const reviewed = getDb().select().from(schema.findings).where(eq(schema.findings.projectId, projectId)).all().filter((f) => f.verification !== "rejected");
+    const matched = reviewed.filter(f => f.investigation?.verdict === "correct");
+    expect(matched.map(f => f.investigation?.cause)).toEqual(["examples/toCents"]);
+    const rows = reviewed.filter(f => f.id !== matched[0].id);
     expect(rows.length).toBeGreaterThan(3);
     const p = buildFixPrompt(projectId);
+    expect(p.markdown).not.toContain(matched[0].code);
     expect(p.stats.findings).toBe(rows.length);
     for (const f of rows) expect(p.markdown).toContain(f.code);
     for (const f of rows) expect(p.markdown).toContain(f.remediation.replace(/\r?\n+/g, " ").replace(/\|/g, "\\|").trim().slice(0, 60));

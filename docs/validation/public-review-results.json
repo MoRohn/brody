@@ -1,0 +1,927 @@
+{
+  "baseline": "35057c57729a318f97f25153dfd6c0e5f3eb4c39",
+  "date": "2026-12-14",
+  "provider": "anthropic",
+  "model": "claude-opus-5",
+  "sourceRevisions": {
+    "date": "313b902b9a72c64501074db9bc2b9897d2db5140",
+    "ease": "a0919680efc6f8e667275ba1d6330bf6a4cc9301"
+  },
+  "baselineRuns": [
+    {
+      "repo": "date",
+      "source": "src/minutesToMilliseconds/index.ts",
+      "changed": false,
+      "ok": false,
+      "defect": false,
+      "correct": false,
+      "ms": 142590,
+      "peakKiB": 317536,
+      "calls": 2,
+      "models": [
+        "claude-opus-5"
+      ],
+      "input": 9789,
+      "output": 10358,
+      "cost": 0.307895,
+      "failures": 0,
+      "aiCandidates": 3,
+      "rejected": 1,
+      "exact": 2,
+      "quotes": 2,
+      "rows": [
+        {
+          "path": "src/constants/index.ts",
+          "line": 112,
+          "verdict": "unresolved",
+          "match": "exact",
+          "patch": "unknown",
+          "opinions": 1
+        },
+        {
+          "path": "src/minutesToMilliseconds/index.ts",
+          "line": 20,
+          "verdict": "unresolved",
+          "match": "exact",
+          "patch": "unknown",
+          "opinions": 1
+        }
+      ],
+      "revision": "313b902b9a72c64501074db9bc2b9897d2db5140"
+    },
+    {
+      "repo": "date",
+      "source": "src/minutesToMilliseconds/index.ts",
+      "changed": true,
+      "ok": false,
+      "defect": false,
+      "correct": false,
+      "ms": 26423,
+      "peakKiB": 317536,
+      "calls": 2,
+      "models": [
+        "claude-opus-5"
+      ],
+      "input": 7742,
+      "output": 1920,
+      "cost": 0.08671,
+      "failures": 0,
+      "aiCandidates": 1,
+      "rejected": 0,
+      "exact": 1,
+      "quotes": 1,
+      "rows": [
+        {
+          "path": "src/minutesToMilliseconds/index.ts",
+          "line": 20,
+          "verdict": "unresolved",
+          "match": "exact",
+          "patch": "unknown",
+          "opinions": 1
+        }
+      ],
+      "revision": "313b902b9a72c64501074db9bc2b9897d2db5140"
+    },
+    {
+      "repo": "ease",
+      "source": "src/cubic.js",
+      "changed": false,
+      "ok": false,
+      "defect": false,
+      "correct": false,
+      "ms": 33689,
+      "peakKiB": 317536,
+      "calls": 2,
+      "models": [
+        "claude-opus-5"
+      ],
+      "input": 5335,
+      "output": 2210,
+      "cost": 0.081925,
+      "failures": 0,
+      "aiCandidates": 1,
+      "rejected": 1,
+      "exact": 0,
+      "quotes": 0,
+      "rows": [],
+      "revision": "a0919680efc6f8e667275ba1d6330bf6a4cc9301"
+    },
+    {
+      "repo": "ease",
+      "source": "src/cubic.js",
+      "changed": true,
+      "ok": false,
+      "defect": false,
+      "correct": false,
+      "ms": 27982,
+      "peakKiB": 317536,
+      "calls": 2,
+      "models": [
+        "claude-opus-5"
+      ],
+      "input": 5034,
+      "output": 1942,
+      "cost": 0.07372,
+      "failures": 0,
+      "aiCandidates": 1,
+      "rejected": 0,
+      "exact": 1,
+      "quotes": 1,
+      "rows": [
+        {
+          "path": "src/cubic.js",
+          "line": 1,
+          "verdict": "unresolved",
+          "match": "exact",
+          "patch": "unknown",
+          "opinions": 1
+        }
+      ],
+      "revision": "a0919680efc6f8e667275ba1d6330bf6a4cc9301"
+    },
+    {
+      "repo": "date",
+      "source": "src/hoursToMilliseconds/index.ts",
+      "changed": false,
+      "ok": false,
+      "defect": false,
+      "correct": false,
+      "ms": 49643,
+      "peakKiB": 317536,
+      "calls": 2,
+      "models": [
+        "claude-opus-5"
+      ],
+      "input": 7748,
+      "output": 3954,
+      "cost": 0.13759,
+      "failures": 0,
+      "aiCandidates": 1,
+      "rejected": 0,
+      "exact": 1,
+      "quotes": 1,
+      "rows": [
+        {
+          "path": "src/constants/index.ts",
+          "line": 112,
+          "verdict": "unresolved",
+          "match": "exact",
+          "patch": "unknown",
+          "opinions": 1
+        }
+      ],
+      "revision": "313b902b9a72c64501074db9bc2b9897d2db5140"
+    },
+    {
+      "repo": "date",
+      "source": "src/hoursToMilliseconds/index.ts",
+      "changed": true,
+      "ok": false,
+      "defect": false,
+      "correct": false,
+      "ms": 24040,
+      "peakKiB": 317536,
+      "calls": 2,
+      "models": [
+        "claude-opus-5"
+      ],
+      "input": 7765,
+      "output": 1861,
+      "cost": 0.08535,
+      "failures": 0,
+      "aiCandidates": 1,
+      "rejected": 0,
+      "exact": 1,
+      "quotes": 1,
+      "rows": [
+        {
+          "path": "src/hoursToMilliseconds/index.ts",
+          "line": 20,
+          "verdict": "unresolved",
+          "match": "exact",
+          "patch": "unknown",
+          "opinions": 1
+        }
+      ],
+      "revision": "313b902b9a72c64501074db9bc2b9897d2db5140"
+    },
+    {
+      "repo": "ease",
+      "source": "src/quad.js",
+      "changed": false,
+      "ok": false,
+      "defect": false,
+      "correct": false,
+      "ms": 22880,
+      "peakKiB": 317536,
+      "calls": 1,
+      "models": [
+        "claude-opus-5"
+      ],
+      "input": 2893,
+      "output": 1401,
+      "cost": 0.04949,
+      "failures": 0,
+      "aiCandidates": 0,
+      "rejected": 0,
+      "exact": 0,
+      "quotes": 0,
+      "rows": [],
+      "revision": "a0919680efc6f8e667275ba1d6330bf6a4cc9301"
+    },
+    {
+      "repo": "ease",
+      "source": "src/quad.js",
+      "changed": true,
+      "ok": false,
+      "defect": false,
+      "correct": false,
+      "ms": 26250,
+      "peakKiB": 317536,
+      "calls": 2,
+      "models": [
+        "claude-opus-5"
+      ],
+      "input": 4980,
+      "output": 1905,
+      "cost": 0.072525,
+      "failures": 0,
+      "aiCandidates": 1,
+      "rejected": 0,
+      "exact": 1,
+      "quotes": 1,
+      "rows": [
+        {
+          "path": "src/quad.js",
+          "line": 1,
+          "verdict": "unresolved",
+          "match": "exact",
+          "patch": "unknown",
+          "opinions": 1
+        }
+      ],
+      "revision": "a0919680efc6f8e667275ba1d6330bf6a4cc9301"
+    },
+    {
+      "repo": "date",
+      "revision": "882ced61c692c7c4a79eaaec6eb07cb9c8c9195b",
+      "source": "src/daysToWeeks/index.ts",
+      "changed": false,
+      "ok": false,
+      "defect": false,
+      "correct": false,
+      "patches": 0,
+      "restored": 0,
+      "ms": 54822,
+      "peakKiB": 317904,
+      "calls": 2,
+      "models": [
+        "claude-opus-5"
+      ],
+      "input": 7774,
+      "output": 3997,
+      "cost": 0.138795,
+      "failures": 0,
+      "aiCandidates": 2,
+      "rejected": 1,
+      "exact": 1,
+      "quotes": 1,
+      "rows": [
+        {
+          "path": "src/daysToWeeks/index.ts",
+          "line": 27,
+          "verdict": "unresolved",
+          "match": "exact",
+          "patch": "unknown",
+          "opinions": 1
+        }
+      ]
+    },
+    {
+      "repo": "date",
+      "revision": "5068cfb94ca177ef9c0f92588436f9aa57fdc18b",
+      "source": "src/daysToWeeks/index.ts",
+      "changed": true,
+      "ok": false,
+      "defect": false,
+      "correct": false,
+      "patches": 0,
+      "restored": 0,
+      "ms": 41838,
+      "peakKiB": 322896,
+      "calls": 2,
+      "models": [
+        "claude-opus-5"
+      ],
+      "input": 7778,
+      "output": 3007,
+      "cost": 0.114065,
+      "failures": 0,
+      "aiCandidates": 1,
+      "rejected": 0,
+      "exact": 1,
+      "quotes": 1,
+      "rows": [
+        {
+          "path": "src/daysToWeeks/index.ts",
+          "line": 27,
+          "verdict": "unresolved",
+          "match": "exact",
+          "patch": "unknown",
+          "opinions": 1
+        }
+      ]
+    }
+  ],
+  "candidateRuns": [
+    {
+      "repo": "date",
+      "source": "src/minutesToMilliseconds/index.ts",
+      "changed": false,
+      "ok": true,
+      "defect": false,
+      "correct": true,
+      "patches": 0,
+      "restored": 0,
+      "ms": 81766,
+      "peakKiB": 318528,
+      "calls": 2,
+      "models": [
+        "claude-opus-5"
+      ],
+      "input": 9250,
+      "output": 6115,
+      "cost": 0.199125,
+      "failures": 0,
+      "aiCandidates": 2,
+      "rejected": 1,
+      "exact": 12,
+      "quotes": 12,
+      "rows": [
+        {
+          "path": "src/constants/index.ts",
+          "line": 107,
+          "verdict": "unresolved",
+          "match": "exact",
+          "patch": "unknown",
+          "opinions": 1
+        },
+        {
+          "path": "src/minutesToMilliseconds/index.ts",
+          "line": 20,
+          "verdict": "correct",
+          "match": "exact",
+          "assertion": "Check 7 literal cases. minutesToMilliseconds(1) should return 60000.",
+          "opinions": 0
+        }
+      ],
+      "revision": "313b902b9a72c64501074db9bc2b9897d2db5140"
+    },
+    {
+      "repo": "date",
+      "source": "src/minutesToMilliseconds/index.ts",
+      "changed": true,
+      "ok": true,
+      "defect": true,
+      "correct": false,
+      "patches": 1,
+      "restored": 1,
+      "ms": 25646,
+      "peakKiB": 318528,
+      "calls": 2,
+      "models": [
+        "claude-opus-5"
+      ],
+      "input": 8172,
+      "output": 1938,
+      "cost": 0.08931,
+      "failures": 0,
+      "aiCandidates": 1,
+      "rejected": 0,
+      "exact": 11,
+      "quotes": 11,
+      "rows": [
+        {
+          "path": "src/minutesToMilliseconds/index.ts",
+          "line": 20,
+          "verdict": "defect",
+          "match": "exact",
+          "assertion": "Check 7 literal cases. minutesToMilliseconds(1) should return 60000.",
+          "patch": "passed",
+          "opinions": 2
+        }
+      ],
+      "revision": "313b902b9a72c64501074db9bc2b9897d2db5140"
+    },
+    {
+      "repo": "ease",
+      "source": "src/cubic.js",
+      "changed": false,
+      "ok": true,
+      "defect": false,
+      "correct": true,
+      "patches": 0,
+      "restored": 0,
+      "ms": 8923,
+      "peakKiB": 318528,
+      "calls": 1,
+      "models": [
+        "claude-opus-5"
+      ],
+      "input": 3122,
+      "output": 580,
+      "cost": 0.03011,
+      "failures": 0,
+      "aiCandidates": 0,
+      "rejected": 0,
+      "exact": 5,
+      "quotes": 5,
+      "rows": [
+        {
+          "path": "src/cubic.js",
+          "line": 1,
+          "verdict": "correct",
+          "match": "exact",
+          "assertion": "Check 2 literal cases. cubicIn(0) should return 0.",
+          "opinions": 0
+        }
+      ],
+      "revision": "a0919680efc6f8e667275ba1d6330bf6a4cc9301"
+    },
+    {
+      "repo": "ease",
+      "source": "src/cubic.js",
+      "changed": true,
+      "ok": true,
+      "defect": true,
+      "correct": false,
+      "patches": 0,
+      "restored": 0,
+      "ms": 28015,
+      "peakKiB": 318528,
+      "calls": 2,
+      "models": [
+        "claude-opus-5"
+      ],
+      "input": 5559,
+      "output": 1722,
+      "cost": 0.070845,
+      "failures": 0,
+      "aiCandidates": 1,
+      "rejected": 0,
+      "exact": 6,
+      "quotes": 6,
+      "rows": [
+        {
+          "path": "src/cubic.js",
+          "line": 1,
+          "verdict": "unresolved",
+          "match": "exact",
+          "patch": "unknown",
+          "opinions": 1
+        },
+        {
+          "path": "src/cubic.js",
+          "line": 1,
+          "verdict": "defect",
+          "match": "exact",
+          "assertion": "Check 2 literal cases. cubicIn(1) should return 1.",
+          "opinions": 0
+        }
+      ],
+      "revision": "a0919680efc6f8e667275ba1d6330bf6a4cc9301"
+    },
+    {
+      "repo": "date",
+      "source": "src/hoursToMilliseconds/index.ts",
+      "changed": false,
+      "ok": true,
+      "defect": false,
+      "correct": true,
+      "patches": 0,
+      "restored": 0,
+      "ms": 55420,
+      "peakKiB": 318528,
+      "calls": 2,
+      "models": [
+        "claude-opus-5"
+      ],
+      "input": 9093,
+      "output": 4400,
+      "cost": 0.155465,
+      "failures": 0,
+      "aiCandidates": 2,
+      "rejected": 1,
+      "exact": 12,
+      "quotes": 12,
+      "rows": [
+        {
+          "path": "src/constants/index.ts",
+          "line": 109,
+          "verdict": "unresolved",
+          "match": "exact",
+          "patch": "unknown",
+          "opinions": 1
+        },
+        {
+          "path": "src/hoursToMilliseconds/index.ts",
+          "line": 20,
+          "verdict": "correct",
+          "match": "exact",
+          "assertion": "Check 7 literal cases. hoursToMilliseconds(1) should return 3600000.",
+          "opinions": 0
+        }
+      ],
+      "revision": "313b902b9a72c64501074db9bc2b9897d2db5140"
+    },
+    {
+      "repo": "date",
+      "source": "src/hoursToMilliseconds/index.ts",
+      "changed": true,
+      "ok": true,
+      "defect": true,
+      "correct": false,
+      "patches": 1,
+      "restored": 1,
+      "ms": 27266,
+      "peakKiB": 318528,
+      "calls": 2,
+      "models": [
+        "claude-opus-5"
+      ],
+      "input": 8174,
+      "output": 1824,
+      "cost": 0.08647,
+      "failures": 0,
+      "aiCandidates": 1,
+      "rejected": 0,
+      "exact": 11,
+      "quotes": 11,
+      "rows": [
+        {
+          "path": "src/hoursToMilliseconds/index.ts",
+          "line": 20,
+          "verdict": "defect",
+          "match": "exact",
+          "assertion": "Check 7 literal cases. hoursToMilliseconds(1) should return 3600000.",
+          "patch": "passed",
+          "opinions": 2
+        }
+      ],
+      "revision": "313b902b9a72c64501074db9bc2b9897d2db5140"
+    },
+    {
+      "repo": "ease",
+      "source": "src/quad.js",
+      "changed": false,
+      "ok": true,
+      "defect": false,
+      "correct": true,
+      "patches": 0,
+      "restored": 0,
+      "ms": 20427,
+      "peakKiB": 318528,
+      "calls": 1,
+      "models": [
+        "claude-opus-5"
+      ],
+      "input": 3101,
+      "output": 1530,
+      "cost": 0.053755,
+      "failures": 0,
+      "aiCandidates": 0,
+      "rejected": 0,
+      "exact": 5,
+      "quotes": 5,
+      "rows": [
+        {
+          "path": "src/quad.js",
+          "line": 1,
+          "verdict": "correct",
+          "match": "exact",
+          "assertion": "Check 2 literal cases. quadIn(0) should return 0.",
+          "opinions": 0
+        }
+      ],
+      "revision": "a0919680efc6f8e667275ba1d6330bf6a4cc9301"
+    },
+    {
+      "repo": "ease",
+      "source": "src/quad.js",
+      "changed": true,
+      "ok": true,
+      "defect": true,
+      "correct": false,
+      "patches": 1,
+      "restored": 1,
+      "ms": 22363,
+      "peakKiB": 318528,
+      "calls": 2,
+      "models": [
+        "claude-opus-5"
+      ],
+      "input": 5427,
+      "output": 1596,
+      "cost": 0.067035,
+      "failures": 0,
+      "aiCandidates": 1,
+      "rejected": 0,
+      "exact": 5,
+      "quotes": 5,
+      "rows": [
+        {
+          "path": "src/quad.js",
+          "line": 1,
+          "verdict": "defect",
+          "match": "exact",
+          "assertion": "Check 2 literal cases. quadIn(1) should return 1.",
+          "patch": "passed",
+          "opinions": 2
+        }
+      ],
+      "revision": "a0919680efc6f8e667275ba1d6330bf6a4cc9301"
+    },
+    {
+      "repo": "date",
+      "revision": "882ced61c692c7c4a79eaaec6eb07cb9c8c9195b",
+      "source": "src/daysToWeeks/index.ts",
+      "changed": false,
+      "ok": true,
+      "defect": false,
+      "correct": true,
+      "patches": 0,
+      "restored": 0,
+      "ms": 59060,
+      "peakKiB": 297232,
+      "calls": 2,
+      "models": [
+        "claude-opus-5"
+      ],
+      "input": 9517,
+      "output": 4634,
+      "cost": 0.163435,
+      "failures": 0,
+      "aiCandidates": 2,
+      "rejected": 0,
+      "exact": 22,
+      "quotes": 22,
+      "rows": [
+        {
+          "path": "src/constants/index.ts",
+          "line": 107,
+          "verdict": "unresolved",
+          "match": "exact",
+          "patch": "unknown",
+          "opinions": 1
+        },
+        {
+          "path": "src/daysToWeeks/index.ts",
+          "line": 27,
+          "verdict": "correct",
+          "match": "exact",
+          "assertion": "Check 16 literal cases. daysToWeeks(7) should return 1.",
+          "opinions": 0
+        },
+        {
+          "path": "src/daysToWeeks/index.ts",
+          "line": 27,
+          "verdict": "unresolved",
+          "match": "exact",
+          "opinions": 1
+        }
+      ]
+    },
+    {
+      "repo": "date",
+      "revision": "5068cfb94ca177ef9c0f92588436f9aa57fdc18b",
+      "source": "src/daysToWeeks/index.ts",
+      "changed": true,
+      "ok": true,
+      "defect": true,
+      "correct": false,
+      "patches": 0,
+      "restored": 0,
+      "ms": 59870,
+      "peakKiB": 301632,
+      "calls": 2,
+      "models": [
+        "claude-opus-5"
+      ],
+      "input": 9246,
+      "output": 4547,
+      "cost": 0.159905,
+      "failures": 0,
+      "aiCandidates": 2,
+      "rejected": 0,
+      "exact": 22,
+      "quotes": 22,
+      "rows": [
+        {
+          "path": "src/daysToWeeks/index.ts",
+          "line": 27,
+          "verdict": "defect",
+          "match": "exact",
+          "assertion": "Check 16 literal cases. daysToWeeks(-6) should return 0.",
+          "opinions": 0
+        },
+        {
+          "path": "src/daysToWeeks/index.ts",
+          "line": 27,
+          "verdict": "unresolved",
+          "match": "exact",
+          "patch": "unknown",
+          "opinions": 1
+        },
+        {
+          "path": "src/constants/index.ts",
+          "line": 189,
+          "verdict": "unresolved",
+          "match": "exact",
+          "opinions": 1
+        }
+      ]
+    }
+  ],
+  "intermediateUsage": {
+    "calls": 14,
+    "input": 51993,
+    "output": 24905,
+    "cost": 0.88259,
+    "failures": 0
+  },
+  "offlineBaseline": [
+    {
+      "ms": 61,
+      "peakKiB": 322928,
+      "correctDecisions": 0,
+      "restored": 0
+    },
+    {
+      "ms": 56,
+      "peakKiB": 326384,
+      "correctDecisions": 0,
+      "restored": 0
+    },
+    {
+      "ms": 62,
+      "peakKiB": 312784,
+      "correctDecisions": 0,
+      "restored": 0
+    }
+  ],
+  "offlineCandidate": [
+    {
+      "ms": 66,
+      "peakKiB": 323520,
+      "correctDecisions": 10,
+      "restored": 3
+    },
+    {
+      "ms": 64,
+      "peakKiB": 323552,
+      "correctDecisions": 10,
+      "restored": 3
+    },
+    {
+      "ms": 63,
+      "peakKiB": 322752,
+      "correctDecisions": 10,
+      "restored": 3
+    }
+  ],
+  "trees": [
+    {
+      "repo": "date",
+      "files": 1553,
+      "included": 1537,
+      "tests": 270,
+      "ms": 20,
+      "decisions": [
+        {
+          "path": "src/daysToWeeks/index.ts",
+          "verdict": "correct",
+          "detail": "daysToWeeks matches all 16 supported numeric examples. Other inputs remain unchecked."
+        },
+        {
+          "path": "src/hoursToMilliseconds/index.ts",
+          "verdict": "correct",
+          "detail": "hoursToMilliseconds matches all 7 supported numeric examples. Other inputs remain unchecked."
+        },
+        {
+          "path": "src/hoursToMinutes/index.ts",
+          "verdict": "correct",
+          "detail": "hoursToMinutes matches all 9 supported numeric examples. Other inputs remain unchecked."
+        },
+        {
+          "path": "src/hoursToSeconds/index.ts",
+          "verdict": "correct",
+          "detail": "hoursToSeconds matches all 9 supported numeric examples. Other inputs remain unchecked."
+        },
+        {
+          "path": "src/millisecondsToHours/index.ts",
+          "verdict": "correct",
+          "detail": "millisecondsToHours matches all 8 supported numeric examples. Other inputs remain unchecked."
+        },
+        {
+          "path": "src/millisecondsToMinutes/index.ts",
+          "verdict": "correct",
+          "detail": "millisecondsToMinutes matches all 8 supported numeric examples. Other inputs remain unchecked."
+        },
+        {
+          "path": "src/millisecondsToSeconds/index.ts",
+          "verdict": "correct",
+          "detail": "millisecondsToSeconds matches all 8 supported numeric examples. Other inputs remain unchecked."
+        },
+        {
+          "path": "src/minutesToHours/index.ts",
+          "verdict": "correct",
+          "detail": "minutesToHours matches all 8 supported numeric examples. Other inputs remain unchecked."
+        },
+        {
+          "path": "src/minutesToMilliseconds/index.ts",
+          "verdict": "correct",
+          "detail": "minutesToMilliseconds matches all 7 supported numeric examples. Other inputs remain unchecked."
+        },
+        {
+          "path": "src/minutesToSeconds/index.ts",
+          "verdict": "correct",
+          "detail": "minutesToSeconds matches all 7 supported numeric examples. Other inputs remain unchecked."
+        },
+        {
+          "path": "src/monthsToQuarters/index.ts",
+          "verdict": "correct",
+          "detail": "monthsToQuarters matches all 8 supported numeric examples. Other inputs remain unchecked."
+        },
+        {
+          "path": "src/monthsToYears/index.ts",
+          "verdict": "correct",
+          "detail": "monthsToYears matches all 8 supported numeric examples. Other inputs remain unchecked."
+        },
+        {
+          "path": "src/quartersToMonths/index.ts",
+          "verdict": "correct",
+          "detail": "quartersToMonths matches all 8 supported numeric examples. Other inputs remain unchecked."
+        },
+        {
+          "path": "src/quartersToYears/index.ts",
+          "verdict": "correct",
+          "detail": "quartersToYears matches all 8 supported numeric examples. Other inputs remain unchecked."
+        },
+        {
+          "path": "src/secondsToHours/index.ts",
+          "verdict": "correct",
+          "detail": "secondsToHours matches all 8 supported numeric examples. Other inputs remain unchecked."
+        },
+        {
+          "path": "src/secondsToMilliseconds/index.ts",
+          "verdict": "correct",
+          "detail": "secondsToMilliseconds matches all 4 supported numeric examples. Other inputs remain unchecked."
+        },
+        {
+          "path": "src/secondsToMinutes/index.ts",
+          "verdict": "correct",
+          "detail": "secondsToMinutes matches all 8 supported numeric examples. Other inputs remain unchecked."
+        },
+        {
+          "path": "src/weeksToDays/index.ts",
+          "verdict": "correct",
+          "detail": "weeksToDays matches all 8 supported numeric examples. Other inputs remain unchecked."
+        },
+        {
+          "path": "src/yearsToDays/index.ts",
+          "verdict": "correct",
+          "detail": "yearsToDays matches all 8 supported numeric examples. Other inputs remain unchecked."
+        },
+        {
+          "path": "src/yearsToMonths/index.ts",
+          "verdict": "correct",
+          "detail": "yearsToMonths matches all 8 supported numeric examples. Other inputs remain unchecked."
+        },
+        {
+          "path": "src/yearsToQuarters/index.ts",
+          "verdict": "correct",
+          "detail": "yearsToQuarters matches all 8 supported numeric examples. Other inputs remain unchecked."
+        }
+      ]
+    },
+    {
+      "repo": "ease",
+      "files": 25,
+      "included": 25,
+      "tests": 12,
+      "ms": 5,
+      "decisions": [
+        {
+          "path": "src/cubic.js",
+          "verdict": "correct",
+          "detail": "cubicIn matches all 2 supported numeric examples. Other inputs remain unchecked."
+        },
+        {
+          "path": "src/quad.js",
+          "verdict": "correct",
+          "detail": "quadIn matches all 2 supported numeric examples. Other inputs remain unchecked."
+        }
+      ]
+    }
+  ]
+}

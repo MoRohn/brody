@@ -93,7 +93,7 @@ describe("the setup run", () => {
     process.env.BRODY_EXPLAINER_VENV = path.join(dir, "venv");
     const s = await runExplainerSetup("manual");
     expect(s.outcome).toBe("installed");
-    expect(spawnSync(path.join(dir, "venv", "bin", "python"), ["-c", "import manim"]).status).toBe(0);
+    expect(spawnSync(path.join(dir, "venv", ...(process.platform === "win32" ? ["Scripts", "python.exe"] : ["bin", "python"])), ["-c", "import manim"]).status).toBe(0);
   }, 900_000);
 
   it("only starts from a JSON request", async () => {

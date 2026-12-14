@@ -5,9 +5,15 @@
  * (synthesizeBySentence), never pretending to be word-accurate.
  */
 import { explainerConfig } from "../config";
-import { run } from "../media";
+import { run, safeEnv } from "../media";
 import { synthesizeBySentence } from "./piper";
 import { TTSError, type TTSProvider, type TTSRequest, type TTSResult } from "./types";
+
+// Relocatable distributions may keep phoneme data outside the compiled-in prefix.
+function espeakEnv() {
+  const data = process.env.ESPEAK_DATA_PATH;
+  return safeEnv(data ? { ESPEAK_DATA_PATH: data } : {});
+}
 
 let found: { at: number; bin: string | null } | undefined;
 async function espeakBin(): Promise<string | null> {
@@ -15,7 +21,7 @@ async function espeakBin(): Promise<string | null> {
   const candidates = [explainerConfig().espeakBin, "espeak-ng", "espeak"].filter((x, i, a) => x && a.indexOf(x) === i);
   let bin: string | null = null;
   for (const c of candidates) {
-    try { const r = await run(c, ["--version"], { timeoutMs: 10_000 }); if (r.code === 0) { bin = c; break; } } catch { /* not installed */ }
+    try { const r = await run(c, ["--version"], { env: espeakEnv(), timeoutMs: 10_000 }); if (r.code === 0) { bin = c; break; } } catch { /* not installed */ }
   }
   found = { at: Date.now(), bin };
   return bin;
@@ -39,7 +45,7 @@ export class EspeakProvider implements TTSProvider {
     const voice = /^[\w+-]{1,40}$/.test(req.voice ?? "") ? req.voice! : this.defaultVoice;
     // The sentence goes in on stdin, so text starting with "-" can never be read as an option.
     return synthesizeBySentence(req, "espeak", async (sentence, raw) => {
-      const r = await run(bin, ["-v", voice, "-s", "160", "-w", raw, "--stdin"], { input: Buffer.from(sentence), timeoutMs: cfg.ttsTimeoutMs, signal: req.signal });
+      const r = await run(bin, ["-v", voice, "-s", "160", "-w", raw, "--stdin"], { env: espeakEnv(), input: Buffer.from(sentence), timeoutMs: cfg.ttsTimeoutMs, signal: req.signal });
       if (r.code !== 0) throw new TTSError(`eSpeak NG failed: ${r.stderr.trim().slice(-300)}`, "espeak", true);
     }, { voice });
   }
