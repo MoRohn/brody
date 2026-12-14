@@ -44,6 +44,20 @@ export const sourceSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("finding"), code: z.string().min(1).max(40) }),
 ]);
 
+export function projectStoryId(tier: DurationMode, updatedAt: number) {
+  return `system:${tier}:v2:${updatedAt}`;
+}
+
+/** Video can select another tier without replacing the saved preview or its sources. */
+export async function videoSpec(preview: ExplanationArtifactSpec, duration: DurationMode) {
+  if (!preview.sourceRunId.startsWith("system:") || preview.sourceRunId.startsWith(`system:${duration}:v2:`)) return preview;
+  const updatedAt = Number(preview.sourceRunId.split(":").at(-1));
+  const row = getDb().select({ updatedAt: schema.projects.updatedAt }).from(schema.projects).where(eq(schema.projects.id, preview.projectId)).get();
+  if (!row || row.updatedAt !== updatedAt) return preview; // Never mix two analysis snapshots.
+  const { spec } = await compileExplanation(preview.projectId, { kind: "system" }, { tier: duration, audience: preview.audience.level, useAI: false });
+  return { ...spec, id: preview.id, sourceRunId: projectStoryId(duration, updatedAt) };
+}
+
 export function sourceRunId(s: ExplanationSource): string {
   switch (s.kind) {
     case "question": return `question:${s.id}`;
@@ -368,7 +382,7 @@ export function baselineSpec(result: GroundedResult, ctx: CompileContext): Expla
     audience: { level: ctx.audience ?? "intermediate" },
     objectives: sections.map((s) => s.objective),
     concepts, claims, evidence, relationships, processes, metrics, comparisons,
-    codeReferences: sources.filter((s) => s.snippet && (!result.chapters || codeSources.has(s.id))).slice(0, 4).map((s, i) => ({ id: `code${i + 1}`, sourceId: s.id, path: s.path!, startLine: s.startLine!, endLine: Math.min(s.endLine!, s.startLine! + 14), code: (s.snippet ?? "").split("\n").slice(0, 15).join("\n"), caption: s.note ?? s.label, claimIds: claims.filter((c) => c.sourceIds.includes(s.id)).map((c) => c.id).slice(0, 4) })),
+    codeReferences: sources.filter((s) => s.snippet && (!result.chapters || codeSources.has(s.id))).slice(0, result.chapters ? codeSources.size : 4).map((s, i) => ({ id: `code${i + 1}`, sourceId: s.id, path: s.path!, startLine: s.startLine!, endLine: Math.min(s.endLine!, s.startLine! + 14), code: (s.snippet ?? "").split("\n").slice(0, 15).join("\n"), caption: s.note ?? s.label, claimIds: claims.filter((c) => c.sourceIds.includes(s.id)).map((c) => c.id).slice(0, 4) })),
     examples: result.chapters ? supported.filter(c => /^The test expects -?[\d.]+ from [\w$]+\(-?[\d.]+\)\.$/.test(c.text)).map(c => ({
       id: `example-${c.id}`, title: "Expected result", description: c.text, claimIds: [c.id],
     })) : [], uncertainties: [

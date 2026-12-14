@@ -54,7 +54,7 @@ export function deriveBeats(narration: string, layout: VisualLayout, spec: Expla
     let action: VisualAction;
     if (role === "hook") action = { kind: "show_statement", targets: [] };
     else if (role === "conclusion" && i === sentences.length - 1) action = { kind: "reveal_result", targets: mentioned.map((k) => k.id) };
-    else if (layout === "code") action = { kind: "show_code", targets: [(spec.codeReferences ?? [])[0]?.id ?? ""].filter(Boolean) };
+    else if (layout === "code") action = { kind: "show_code", targets: [(spec.codeReferences?.find(r => r.claimIds.some(id => claimIds.includes(id))) ?? spec.codeReferences?.[0])?.id ?? ""].filter(Boolean) };
     else if (layout === "comparison" && i > 0) action = { kind: "compare_states", targets: [(spec.comparisons ?? [])[0]?.id ?? ""].filter(Boolean) };
     else if (metric) action = { kind: "emphasize_metric", targets: [metric.id] };
     else if (role === "body" && (layout === "contention" || layout === "architecture") && SHARE.test(s) && sharedResources(spec).length) {
@@ -131,7 +131,7 @@ export function planDeterministic(spec: ExplanationArtifactSpec, o: PlanOptions)
   const specSections = available.slice(0, win.sections[1]);
   // Preserve the decision even when shortening a longer project briefing.
   if (spec.sourceRunId.startsWith("system:") && available.length > specSections.length) specSections[specSections.length - 1] = available.at(-1)!;
-  const perSection = Math.max(18, Math.floor((budgetWords - 30) / Math.max(1, specSections.length)));
+  const perSection = Math.max(spec.sourceRunId.startsWith("system:") ? { quick: 38, standard: 58, deep: 100 }[o.duration] : 18, Math.floor((budgetWords - 30) / Math.max(1, specSections.length)));
   const introduced = new Set<string>();
   const defined = new Set<string>();
   const sections: NarrationSection[] = [];
@@ -305,6 +305,19 @@ export async function planNarration(spec: ExplanationArtifactSpec, o: PlanOption
   return { plan: finishPlan(spec, o, sections, "ai", rejected), ai: { used: true, model: provider.model, usage: { inputTokens: meter.usage.inputTokens, outputTokens: meter.usage.outputTokens } } };
 }
 
+/** Correct small misses with native Kokoro inference. Leave deliberate pauses alone.
+ * Large changes need different material, not dramatically slowed or rushed speech. */
+export function fittingSpeed(target: NarrationPlan["target"], measuredMs: number, speechMs: number, currentRate = 1): number | undefined {
+  const { minMs, maxMs } = target;
+  if (measuredMs >= minMs && measuredMs <= maxMs) return;
+  const edge = measuredMs < minMs ? minMs : maxMs;
+  if (speechMs <= 0 || Math.abs(measuredMs - edge) > speechMs * 0.1) return;
+  const goal = edge * (measuredMs < minMs ? 1.025 : 0.975);
+  const pauseMs = measuredMs - speechMs;
+  const candidate = Math.round(Math.min(1.1, Math.max(0.9, currentRate * speechMs / (goal - pauseMs))) * 1000) / 1000;
+  return candidate === currentRate ? undefined : candidate;
+}
+
 /** Deterministic length adjustment after measuring speech: drop or restore sentences in the longest sections. */
 export function fitPlanLength(plan: NarrationPlan, spec: ExplanationArtifactSpec, measuredMs: number): { plan: NarrationPlan; changed: string[] } {
   const { minMs, maxMs } = plan.target;
@@ -337,5 +350,6 @@ export function fitPlanLength(plan: NarrationPlan, spec: ExplanationArtifactSpec
     if (changed.includes(s.id)) s.visualIntent = { ...s.visualIntent, beats: deriveBeats(s.narration, s.visualIntent.layout, spec, introduced, s.role, s.claimIds) };
     else for (const b of s.visualIntent.beats) for (const t of b.action.targets) introduced.add(t);
   }
-  return { plan: { ...plan, sections }, changed };
+  const estimatedDurationMs = Math.round(sections.reduce((sum, s) => sum + wordCount(s.narration), 0) * 1000 / PLANNING_WORDS_PER_SECOND);
+  return { plan: { ...plan, sections, estimatedDurationMs }, changed };
 }

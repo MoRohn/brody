@@ -4,8 +4,11 @@ import { projectStory } from "@/lib/explainer/project-story";
 import type { DocReport } from "@/lib/docs/types";
 import { createExplanation } from "@/lib/explainer";
 import { createSchema } from "@/lib/explainer/schemas";
-import { planDeterministic, planNarration } from "@/lib/explainer/narrate";
+import { fittingSpeed, planDeterministic, planNarration } from "@/lib/explainer/narrate";
 import { deckSlides, exportDeck } from "@/lib/deck";
+import { videoSpec } from "@/lib/explainer/compile";
+import { DURATION_WINDOWS } from "@/lib/explainer/router";
+import { validateDuration } from "@/lib/explainer/validate";
 import { slideText } from "@/lib/deck/scene";
 import { analyze, fixtureFiles, freshDb, MockProvider, setAIProvider } from "./helpers";
 
@@ -44,6 +47,42 @@ describe("project briefings without an Ask answer", () => {
     expect(ids.size).toBe(3);
     expect((await createExplanation({ ...input, tier: "quick" })).created).toBe(false);
     expect(ids.has((await createExplanation(input)).explanation.id)).toBe(false);
+  });
+
+  it("rebuilds the selected video tier without changing the preview or mixing snapshots", async () => {
+    const { explanation } = await createExplanation({ projectId, source: { kind: "system" }, tier: "quick" });
+    const preview = explanation.spec;
+    const deeper = await videoSpec(preview, "deep");
+    expect(deeper.id).toBe(preview.id);
+    expect(deeper.sourceRunId).toMatch(/^system:deep:/);
+    expect(deeper.narrative.sections.length).toBeGreaterThan(preview.narrative.sections.length);
+    expect(validateSpec(deeper).ok).toBe(true);
+    expect(await videoSpec(preview, "quick")).toBe(preview);
+    const stale = { ...preview, sourceRunId: "system:quick:v2:1" };
+    expect(await videoSpec(stale, "deep")).toBe(stale);
+  });
+
+  it.each([
+    ["quick", 30000, 60000], ["standard", 60000, 180000], ["deep", 180000, 600000],
+  ] as const)("checks both advertised boundaries for %s against the audio", (mode, minMs, maxMs) => {
+    const target = { mode, ...DURATION_WINDOWS[mode] };
+    expect(validateDuration(target, minMs - 1).status).toBe("warn");
+    expect(validateDuration(target, minMs).status).toBe("pass");
+    expect(validateDuration(target, maxMs).status).toBe("pass");
+    expect(validateDuration(target, maxMs + 1).status).toBe("warn");
+    expect(fittingSpeed(target, minMs, minMs)).toBeUndefined();
+    expect(fittingSpeed(target, minMs / 2, minMs / 2)).toBeUndefined();
+    expect(fittingSpeed(target, minMs * 0.95, minMs * 0.9)).toBeCloseTo(0.923, 3);
+    expect(fittingSpeed(target, maxMs * 1.03, maxMs)).toBeGreaterThan(1);
+  });
+
+  it("re-measures a near miss from the last rate and stops at the natural speech bounds", () => {
+    const target = { mode: "quick" as const, minMs: 30000, maxMs: 60000 };
+    const first = fittingSpeed(target, 28567, 26900);
+    expect(first).toBeCloseTo(0.925, 3);
+    expect(fittingSpeed(target, 29900, 28200, first)).toBe(0.9);
+    expect(fittingSpeed(target, 29900, 28200, 0.9)).toBeUndefined();
+    expect(fittingSpeed(target, 60100, 58000, 1.1)).toBeUndefined();
   });
 
   it("uses live questions without accepting invented runtime facts or losing checked examples", async () => {

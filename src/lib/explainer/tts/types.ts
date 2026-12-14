@@ -16,6 +16,8 @@ export interface TTSRequest {
   /** The SPOKEN form of the text (see speech.ts). */
   text: string;
   voice?: string;
+  /** Optional native synthesis rate for a measured duration correction. */
+  speed?: number;
   /** Directory for the provider's raw output. */
   workDir: string;
   signal?: AbortSignal;

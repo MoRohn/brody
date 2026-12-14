@@ -98,8 +98,8 @@ ok(`FFmpeg ${(sh(process.env.FFMPEG_PATH || "ffmpeg", ["-hide_banner", "-nostdin
 // Voices (information only: Brody picks whichever is available).
 const kokoro = path.resolve(process.env.BRODY_KOKORO_DIR || path.join(path.dirname(defaultVenv()), "kokoro"));
 const bank = ["kokoro-v1.0.onnx", "voices-v1.0.bin"].every(name => fs.existsSync(path.join(kokoro, name)));
-if (bank && sh(venvPython(path.join(kokoro, "venv")), ["-I", "-c", "from kokoro_onnx import Kokoro"]).ok) {
-  ok("Kokoro neural voice (preferred for automatic local narration, measured sentence timing)");
+if (bank && sh(venvPython(path.join(kokoro, "venv")), ["-I", "-c", "import sys; from kokoro_onnx import Kokoro; sys.exit(0 if Kokoro(sys.argv[1], sys.argv[2]).has_timings else 2)", path.join(kokoro, "kokoro-v1.0.onnx"), path.join(kokoro, "voices-v1.0.bin")]).ok) {
+  ok("Kokoro neural voice (preferred for automatic local narration, word timing from phoneme durations)");
 } else if (MAC) has("swiftc") ? ok("macOS on-device voice (word timings measured by the speech engine)") : miss("swiftc not found: run xcode-select --install for the on-device voice");
 else if (WIN) windowsVoiceInstalled() ? ok("Windows speech voice (word timings measured by the speech engine)") : miss("No Windows speech voice found (Settings > Time & language > Speech > Add voices)");
 else if (has("espeak-ng") || has("espeak")) ok("eSpeak NG local voice (sentence-level timing); run npm run kokoro:setup for neural speech");

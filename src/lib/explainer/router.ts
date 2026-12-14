@@ -81,7 +81,7 @@ export function routeModes(spec: ExplanationArtifactSpec, input: RouterInput = {
 
 /** Duration windows for the three video modes. Enforced on MEASURED speech, not on word counts. */
 export const DURATION_WINDOWS: Record<DurationMode, { minMs: number; maxMs: number; targetMs: number; sections: [number, number] }> = {
-  quick: { minMs: 25_000, maxMs: 70_000, targetMs: 48_000, sections: [2, 4] },
-  standard: { minMs: 60_000, maxMs: 190_000, targetMs: 120_000, sections: [3, 6] },
-  deep: { minMs: 170_000, maxMs: 660_000, targetMs: 330_000, sections: [5, 10] },
+  quick: { minMs: 30_000, maxMs: 60_000, targetMs: 48_000, sections: [2, 4] },
+  standard: { minMs: 60_000, maxMs: 180_000, targetMs: 120_000, sections: [3, 6] },
+  deep: { minMs: 180_000, maxMs: 600_000, targetMs: 330_000, sections: [5, 14] },
 };

@@ -35,16 +35,19 @@ export function spreadWords(sentence: string, offsetChars: number, startMs: numb
 
 /**
  * Speak text one sentence at a time with `speak(sentence, wavPath)`, measuring each sentence's real length, and join
- * the sentences with a fixed pause. Sentence boundaries are measured; words inside a sentence are spread over its
- * audible span and the result says so (granularity "sentence"). Shared by every local voice that reports no timings.
+ * the sentences with a fixed pause. Kokoro supplies native start/end pairs per spoken word.
+ * Missing or invalid marks fall back to sentence timing for the section.
  */
-export async function synthesizeBySentence(req: TTSRequest, provider: string, speak: ((sentence: string, wavPath: string) => Promise<void>) | null, meta: Record<string, unknown> = {}): Promise<TTSResult> {
+export async function synthesizeBySentence(req: TTSRequest, provider: string, speak: ((sentence: string, wavPath: string) => Promise<void>) | null, meta: Record<string, unknown> = {}, marks?: number[][][]): Promise<TTSResult> {
   fs.mkdirSync(req.workDir, { recursive: true });
   const sentences = splitSentences(req.text);
   const parts: Buffer[] = [];
   const words: TTSWord[] = [];
   let ms = 0;
   let searchFrom = 0;
+  let timed = marks?.length === sentences.length;
+  const offsets = [...req.text.matchAll(/\S+/g)];
+  let offset = 0;
   for (let i = 0; i < sentences.length; i++) {
     const s = sentences[i];
     const raw = path.join(req.workDir, `s${i}-raw.wav`);
@@ -60,7 +63,20 @@ export async function synthesizeBySentence(req: TTSRequest, provider: string, sp
     const tail = q.length && Math.abs(q[q.length - 1].endMs - lenMs) < 15 ? q[q.length - 1].startMs : lenMs;
     const at = req.text.indexOf(s, searchFrom);
     searchFrom = at >= 0 ? at + s.length : searchFrom;
-    words.push(...spreadWords(s, Math.max(0, at), ms + lead, ms + Math.max(lead + 50, tail)));
+    const spans = marks?.[i];
+    const count = s.split(" ").length;
+    const tokens = offsets.slice(offset, offset + count);
+    if (spans && spans.length === count && tokens.length === count && spans.every(([start, end], k) =>
+      Number.isFinite(start) && Number.isFinite(end) && start >= (k ? spans[k - 1][1] : 0) && end > start && end <= lenMs + 0.1)) {
+      spans.forEach(([start, end], k) => {
+        const token = tokens[k];
+        words.push({ text: token[0], charStart: token.index, charEnd: token.index + token[0].length, startMs: ms + start, endMs: ms + Math.min(lenMs, end) });
+      });
+    } else {
+      timed = false;
+      words.push(...spreadWords(s, Math.max(0, at), ms + lead, ms + Math.max(lead + 50, tail)));
+    }
+    offset += count;
     parts.push(pcm.data);
     ms += lenMs;
     if (i < sentences.length - 1) { const gap = Buffer.alloc(Math.round((SENTENCE_GAP_MS / 1000) * SAMPLE_RATE) * 2); parts.push(gap); ms += SENTENCE_GAP_MS; }
@@ -70,7 +86,7 @@ export async function synthesizeBySentence(req: TTSRequest, provider: string, sp
   const audioPath = path.join(req.workDir, "speech.wav");
   const data = Buffer.concat(parts);
   fs.writeFileSync(audioPath, encodeWav(data));
-  return { audioPath, words, durationMs: (data.length / 2 / SAMPLE_RATE) * 1000, timing: { source: "segment-measured", granularity: "sentence" }, providerMetadata: { ...meta, sentences: sentences.length } };
+  return { audioPath, words, durationMs: (data.length / 2 / SAMPLE_RATE) * 1000, timing: timed ? { source: "provider", granularity: "word" } : { source: "segment-measured", granularity: "sentence" }, providerMetadata: { ...meta, sentences: sentences.length } };
 }
 
 export class PiperProvider implements TTSProvider {

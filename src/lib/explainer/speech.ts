@@ -65,6 +65,10 @@ function speakWord(w: string): string[] {
 /** Spoken words for one display token (without its surrounding punctuation). */
 export function toSpoken(core: string): string[] {
   if (!core) return [];
+  // A separator belongs to the preceding caption. It has no phonemes of its own.
+  if (/^(?:[—–…]+|-{2,})$/.test(core)) return [];
+  const call = core.match(/^([A-Za-z_][\w]*)\((-?\d+(?:\.\d+)?)\)?$/);
+  if (call) return [...splitIdentifier(call[1]).flatMap(speakWord), "of", call[2]];
   const abbr = ABBREVIATIONS.get(core.toLowerCase());
   if (abbr) return abbr.split(" ");
   const op = OPERATORS.get(core);
@@ -127,6 +131,10 @@ export function tokenize(text: string): SpeechToken[] {
       // A trailing "()" belongs to the identifier, not to punctuation.
       if (trail.startsWith(")") && core.endsWith("(")) core = core.slice(0, -1);
       const spoken = core ? toSpoken(core) : [];
+      const previous = tokens.at(-1);
+      if (!spoken.length && previous?.sentence === si && previous.spoken.length && /^[—–…]$/.test(display)) {
+        previous.spoken[previous.spoken.length - 1] += ",";
+      }
       // Keep sentence punctuation on the last spoken word: voices use it for prosody.
       const punct = trail.replace(/[)\]"'»”’]/g, "");
       if (spoken.length && punct) spoken[spoken.length - 1] += punct;

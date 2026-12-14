@@ -12,7 +12,7 @@ const root = path.resolve(process.env.BRODY_KOKORO_DIR || path.join(base, "brody
 const venv = path.join(root, "venv");
 const python = path.join(venv, win ? "Scripts/python.exe" : "bin/python");
 const files = {
-  "kokoro-v1.0.onnx": "7d5df8ecf7d4b1878015a32686053fd0eebe2bc377234608764cc0ef3636a6c5",
+  "kokoro-v1.0.onnx": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
   "voices-v1.0.bin": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
 };
 const check = process.argv.includes("--check");
@@ -44,7 +44,7 @@ async function install() {
     const temp = target + "." + process.pid + ".part";
     try {
       console.log(`Fetching ${name}…`);
-      const response = await fetch(`https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/${name}`, { signal: AbortSignal.timeout(600000) });
+      const response = await fetch(`https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/${name}`, { signal: AbortSignal.timeout(600000) });
       if (!response.ok || !response.body) throw new Error(`Could not download ${name} (HTTP ${response.status}).`);
       await pipeline(response.body, createWriteStream(temp, { flags: "wx" }));
       if (await digest(temp) !== expected) throw new Error(`Checksum mismatch for ${name}.`);
@@ -54,9 +54,11 @@ async function install() {
   run(python, ["-I", "-c", `import sys, numpy as np
 from kokoro_onnx import Kokoro
 model = Kokoro(sys.argv[1], sys.argv[2])
-audio, rate = model.create("Here is the first example.", voice="af_heart", lang="en-us")
+audio, rate, marks = model.create_timed("Here is the first example.", voice="af_heart", lang="en-us")
+if not marks or not any(m.end > m.start > 0 for m in marks):
+    raise RuntimeError("This Kokoro export lacks phoneme durations. Run npm run kokoro:setup.")
 if rate != 24000 or len(audio) < 4800 or not np.isfinite(audio).all() or np.max(np.abs(audio)) < 0.01:
     raise RuntimeError("Kokoro did not return audible speech.")
-print("Kokoro ready. Heart, 24 kHz, %.2f seconds of measured speech." % (len(audio) / rate))`, ...Object.keys(files).map(name => path.join(root, name))]);
+print("Kokoro ready. Heart, 24 kHz, %.2f seconds of speech with phoneme durations." % (len(audio) / rate))`, ...Object.keys(files).map(name => path.join(root, name))]);
 }
 install().catch(error => { console.error(error.message); process.exitCode = 1; });

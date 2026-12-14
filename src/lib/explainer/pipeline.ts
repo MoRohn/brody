@@ -28,21 +28,22 @@ import { buildCues, buildTranscript, chaptersVtt, toSrt, toVtt } from "./caption
 import { effectiveRouting, explainerConfig } from "./config";
 import { CANVAS } from "./design";
 import { concatScenes, concatWavs, conformScene, extractFrame, ffmpegProblem, lastLines, mux, probe } from "./media";
-import { fitPlanLength, planNarration } from "./narrate";
+import { fittingSpeed, fitPlanLength, planNarration } from "./narrate";
 import { classifyNarration, decideExternal, sanitizeNarration } from "./privacy";
 import { allRenderers, getRenderer, HtmlRenderer, ManimRenderer } from "./render";
-import { routeModes } from "./router";
+import { DURATION_WINDOWS, routeModes } from "./router";
+import { videoSpec } from "./compile";
 import { planScenes, SCENE_PLANNER_VERSION } from "./scenes";
 import { validateSpec } from "./spec";
 import { spokenText, tokenize } from "./speech";
 import { dirBytes, requireExplanation, runDir, specHash, specOf, stageDir } from "./store";
 import { normalizeTiming } from "./timing";
 import { routeTts, scrubSecrets, type TTSProvider } from "./tts";
-import { report, validateLayout, validateMedia, validateProvenance, validateTimeline } from "./validate";
+import { report, validateDuration, validateLayout, validateMedia, validateProvenance, validateTimeline } from "./validate";
 import { MANIM_SCRIPT_VERSION } from "./render/manim-script";
 import type { ArtifactManifest, ExplanationArtifactSpec, NarrationPlan, NarrativeBeat, RendererId, SceneSpec, SectionAudio, StageMetric, TimedWord, ValidationCheck, VideoJobParams, VisualScenePlan } from "./types";
 
-export const PIPELINE_VERSION = 3;
+export const PIPELINE_VERSION = 4;
 const TTS_CACHE_VERSION = 2;
 const HEARTBEAT_STALE_MS = 90_000;
 
@@ -240,6 +241,8 @@ async function runVideoJob(jobId: string, ledger: UsageLedger): Promise<void> {
   try {
     // 1. Planning: the canonical spec, validated, adjusted to the requested audience. -----------------------------------
     stage = "planning"; t.start(stage);
+    const parentSpec = job.parentJobId && job.kind !== "video" ? readJson<ExplanationArtifactSpec>(path.join(runDir(ex.id, job.parentJobId), "spec.json")) : undefined;
+    st.spec = parentSpec ?? await videoSpec(st.spec, st.params.duration);
     const spec = applySpecEdits({ ...st.spec, audience: { ...st.spec.audience, level: st.params.audience } }, st.params);
     // Before any voice is paid for: a video cannot be made without a usable FFmpeg.
     const noFfmpeg = await ffmpegProblem();
@@ -274,9 +277,11 @@ async function runVideoJob(jobId: string, ledger: UsageLedger): Promise<void> {
       }
       for (const r of st.plan.rejected) t.note(`Grounding guard removed a sentence from ${r.sectionId}: "${r.sentence.slice(0, 80)}" (${r.reason})`);
       for (const s of st.plan.sections) s.narration = sanitizeNarration(s.narration);
-      fs.writeFileSync(planFile, JSON.stringify(st.plan, null, 1));
       t.stageHashes.scripting = planKey;
     }
+    const { minMs, maxMs } = DURATION_WINDOWS[st.params.duration];
+    st.plan.target = { mode: st.params.duration, minMs, maxMs };
+    if (!reusedPlan) fs.writeFileSync(planFile, JSON.stringify(st.plan, null, 1));
     t.artifact("plan", rel(planFile));
     t.done(stage, `${st.plan.sections.length} sections, about ${Math.round(st.plan.estimatedDurationMs / 1000)} s planned (${st.plan.origin}${reusedPlan ? ", reused" : ""})`, reusedPlan);
 
@@ -298,8 +303,24 @@ async function runVideoJob(jobId: string, ledger: UsageLedger): Promise<void> {
 
     // 4. Aligning: measured duration fit, timings, beats, captions and transcript. -------------------------------------
     stage = "aligning"; t.start(stage);
-    for (let pass = 0; pass < 2; pass++) {
-      const measured = st.audio.reduce((a, x) => a + x.slotMs, 0);
+    const distance = (ms: number) => Math.max(0, minMs - ms, ms - maxMs);
+    let rate = 1;
+    for (let pass = 0; pass < 3; pass++) {
+      const measured = st.audio.reduce((sum, a) => sum + a.slotMs, 0);
+      if (!distance(measured)) break;
+      const speechMs = st.audio.reduce((sum, a) => sum + a.speechMs, 0);
+      const speed = tts.provider.id === "kokoro" ? fittingSpeed(st.plan.target, measured, speechMs, rate) : undefined;
+      if (speed) {
+        const adjusted = await synthesizeAll(t, st, ex.id, [tts.provider], st.audio[0]?.voice, speed);
+        const revised = adjusted.audio.reduce((sum, a) => sum + a.slotMs, 0);
+        if (distance(revised) >= distance(measured)) break;
+        st.audio = adjusted.audio;
+        rate = speed;
+        t.note(`Kokoro measured ${(measured / 1000).toFixed(2)} s. Native rate ${speed} gave ${(revised / 1000).toFixed(2)} s with fresh word timings.`);
+        // Frame counts are discrete. Re-measure before deciding whether another correction is useful.
+        continue;
+      }
+      if (rate !== 1 || pass === 2 || job.kind !== "video" || st.params.edits?.narration) break;
       const fit = fitPlanLength(st.plan, st.spec, measured);
       if (!fit.changed.length) break;
       t.note(`Measured narration is ${(measured / 1000).toFixed(1)} s, outside the ${st.params.duration} window (${st.plan.target.minMs / 1000}–${st.plan.target.maxMs / 1000} s); revising ${fit.changed.join(", ")}.`);
@@ -330,7 +351,7 @@ async function runVideoJob(jobId: string, ledger: UsageLedger): Promise<void> {
     for (const [k, f] of Object.entries({ audio: "narration.wav", captionsVtt: "captions.vtt", captionsSrt: "captions.srt", chapters: "chapters.vtt", transcript: "transcript.json", wordTimings: "word-timings.json", beats: "beats.json" })) t.artifacts[k] = rel(path.join(out, f));
     t.artifact("durationMs", Math.round(narrationMs));
     t.stageHashes.aligning = sha256(JSON.stringify(st.audio.map((a) => a.hash))).slice(0, 20);
-    st.checks.push(...validateTimeline(words, beats, cues, st.audio, narrationMs));
+    st.checks.push(validateDuration(st.plan.target, narrationMs), ...validateTimeline(words, beats, cues, st.audio, narrationMs));
     t.done(stage, `${(narrationMs / 1000).toFixed(1)} s narration; ${words.length} words timed (${st.audio[0]?.timing.source}, ${st.audio.some((a) => a.timing.granularity === "sentence") ? "sentence" : "word"} level), ${beats.length} beats, ${cues.length} captions`);
 
     // 5. Storyboarding: the visual scene plan, validated before anything is rendered. ---------------------------------
@@ -469,7 +490,7 @@ function reduceMotion(plan: VisualScenePlan): VisualScenePlan {
 // ---------------------------------------------------------------------------------------------------------------------
 interface CachedSection { speechMs: number; slotMs: number; frames: number; words: TimedWord[]; timing: SectionAudio["timing"]; provider: string; voice: string }
 
-async function synthesizeAll(t: Tracker, st: RunState, explanationId: string, candidates: TTSProvider[], voice?: string): Promise<{ audio: SectionAudio[]; provider: TTSProvider; reused: number }> {
+async function synthesizeAll(t: Tracker, st: RunState, explanationId: string, candidates: TTSProvider[], voice?: string, speed = 1): Promise<{ audio: SectionAudio[]; provider: TTSProvider; reused: number }> {
   const cfg = explainerConfig();
   let lastError = "";
   for (const provider of candidates) {
@@ -482,7 +503,7 @@ async function synthesizeAll(t: Tracker, st: RunState, explanationId: string, ca
         const spoken = spokenText(tokens);
         const v = (provider === candidates[0] && voice) || provider.defaultVoice;
         const pause = sec.holdMs !== undefined ? cfg.sectionPauseMs + sec.holdMs : cfg.sectionPauseMs;
-        const key = sha256(JSON.stringify({ v: TTS_CACHE_VERSION, spoken, display: tokens.map((x) => x.display), provider: provider.id, voice: v, pause, fps: CANVAS.fps })).slice(0, 32);
+        const key = sha256(JSON.stringify({ v: TTS_CACHE_VERSION, ...(provider.id === "kokoro" ? { export: "model-files-v1.1", speed } : {}), spoken, display: tokens.map((x) => x.display), provider: provider.id, voice: v, pause, fps: CANVAS.fps })).slice(0, 32);
         const dir = stageDir(explanationId, "tts", key);
         const metaFile = path.join(dir, "section.json");
         let meta = readJson<CachedSection>(metaFile);
@@ -492,7 +513,7 @@ async function synthesizeAll(t: Tracker, st: RunState, explanationId: string, ca
           fs.mkdirSync(dir, { recursive: true });
           let res;
           for (let attempt = 1; ; attempt++) {
-            try { res = await provider.synthesize({ text: spoken, voice: v, workDir: dir, signal: t.abort.signal }); break; }
+            try { res = await provider.synthesize({ text: spoken, voice: v, speed, workDir: dir, signal: t.abort.signal }); break; }
             catch (e) {
               const retryable = (e as { retryable?: boolean }).retryable;
               if (attempt >= 2 || !retryable) throw e;

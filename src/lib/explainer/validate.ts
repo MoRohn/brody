@@ -24,6 +24,14 @@ const verdict = (id: string, label: string, problems: string[], okDetail: string
 // ---------------------------------------------------------------------------------------------------------------------
 // Timeline: words, beats, captions
 // ---------------------------------------------------------------------------------------------------------------------
+export function validateDuration(target: { mode: string; minMs: number; maxMs: number }, durationMs: number): Check {
+  const label = "Video fits the requested duration";
+  const detail = `${(durationMs / 1000).toFixed(2)} s for ${target.mode} (target ${target.minMs / 1000}–${target.maxMs / 1000} s)`;
+  if (durationMs < target.minMs) return warn("duration.target", label, `${detail}. The script ran short. Add more source material or expand the narration.`);
+  if (durationMs > target.maxMs) return warn("duration.target", label, `${detail}. Shorten the narration to fit this tier.`);
+  return pass("duration.target", label, detail);
+}
+
 export function validateTimeline(words: TimedWord[], beats: NarrativeBeat[], cues: Cue[], audio: SectionAudio[], narrationMs: number): Check[] {
   const checks: Check[] = [];
   const neg = words.filter((w) => w.startMs < 0 || w.endMs < 0).length + beats.filter((b) => b.startMs < 0).length + cues.filter((c) => c.startMs < 0).length;

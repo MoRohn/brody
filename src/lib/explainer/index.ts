@@ -14,7 +14,7 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "../db/client";
 import type { ExplanationRow, VideoJobRow } from "../db/schema";
 import { AppError } from "../util/errors";
-import { compileExplanation, sourceRunId, type ExplanationSource } from "./compile";
+import { compileExplanation, projectStoryId, sourceRunId, videoSpec, type ExplanationSource } from "./compile";
 import { effectiveRouting } from "./config";
 import { clearText, mermaidDiagram } from "./formats";
 import { cancelVideoJob, DEFAULT_PARAMS, enqueueVideoJob, requireVideoJob, retryVideoJob } from "./pipeline";
@@ -106,7 +106,7 @@ export async function createExplanation(input: CreateInput): Promise<{ explanati
   if (!project) throw new AppError("project_not_found", "That project does not exist.", 404);
   if (project.status !== "ready") throw new AppError("analysis_not_ready", "The project has not finished analysis yet.", 409);
   if (input.tier && input.source.kind !== "system") throw new AppError("invalid_request", "Choose the whole system for a project briefing.", 400);
-  const rid = input.tier ? `system:${input.tier}:${project.updatedAt}` : sourceRunId(input.source);
+  const rid = input.tier ? projectStoryId(input.tier, project.updatedAt) : sourceRunId(input.source);
   if (input.reuse !== false) {
     const existing = findExplanation(input.projectId, rid);
     if (existing && (!input.audience || existing.audience === input.audience)) return { explanation: explanationView(existing), created: false };
@@ -159,13 +159,15 @@ export async function refineExplanation(explanationId: string, request: string):
   const base = baseJob(explanationId);
   const params = base.params as unknown as VideoJobParams;
   const plan = planOf(base);
-  const r = await resolveRefinement(request, plan, specOf(ex), params);
+  const r = await resolveRefinement(request, plan, await videoSpec(specOf(ex), params.duration), params);
   const next: Partial<VideoJobParams> = { ...params, sections: undefined, instruction: undefined, edits: undefined, forceScenes: undefined, lengthFactor: undefined, ...r.params };
   if (next.voice === "__next__") next.voice = await nextVoice(base);
   // Edits accumulate: a hold or a dropped intro survives later refinements.
   const prevEdits = params.edits ?? {};
   const edits = r.params.edits ?? {};
   next.edits = { ...prevEdits, ...edits, drop: [...new Set([...(prevEdits.drop ?? []), ...(edits.drop ?? [])])], holdMs: { ...(prevEdits.holdMs ?? {}), ...(edits.holdMs ?? {}) }, layouts: { ...(prevEdits.layouts ?? {}), ...(edits.layouts ?? {}) }, addClaims: { ...(prevEdits.addClaims ?? {}), ...(edits.addClaims ?? {}) }, narration: { ...(prevEdits.narration ?? {}), ...(edits.narration ?? {}) } };
+  // Section ids are local to a tier. Do not apply old text or layouts to a new chapter.
+  if (ex.sourceRunId.startsWith("system:") && next.duration !== params.duration) next.edits = r.params.edits;
   if (r.sections.length) next.sections = r.sections;
   const job = enqueueVideoJob(explanationId, next, { kind: r.replanAll ? "video" : "section", parentJobId: r.replanAll ? undefined : base.id });
   getDb().update(schema.videoJobs).set({ log: [`${new Date().toISOString().slice(11, 19)} Refinement: "${request.slice(0, 200)}"`, ...r.understood.map((u) => `  → ${u}`)] }).where(eq(schema.videoJobs.id, job.id)).run();

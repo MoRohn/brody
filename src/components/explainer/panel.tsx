@@ -178,7 +178,7 @@ function CreateVideoForm({ explanation, onStarted, compact = false }: { explanat
               <option value="bf_emma">Emma (UK)</option><option value="bm_george">George (UK)</option>
             </select>
           </label>
-          <span className="text-muted">Neural speech on this device · measured sentence timing</span>
+          <span className="text-muted">Neural speech on this device · word timing from phoneme durations</span>
         </div>
       )}
       {kokoro && !kokoro.available && <p className="text-xs text-muted">Kokoro is unavailable. {kokoro.reason}</p>}
@@ -254,6 +254,8 @@ function NarrationEditor({ job, explanation, onStarted }: { job: JobView; explan
 
 function VideoTab({ projectId, explanation, latest, reload, openInteractive }: { projectId: string; explanation: ExplanationView; latest: JobView | null; reload: () => void; openInteractive: () => void }) {
   const ready = explanation.ready;
+  const video = useApi<ExplanationView["spec"]>(typeof ready?.urls.spec === "string" ? ready.urls.spec : null);
+  const miss = (ready?.validation as ValidationReport | null)?.checks.find(c => c.id === "duration.target" && c.status === "warn");
   const [mode, setMode] = useState<"watch" | "edit" | "new">("watch");
   const [regen, setRegen] = useState<{ id: string; title: string } | null>(null);
   const [instruction, setInstruction] = useState("");
@@ -282,7 +284,8 @@ function VideoTab({ projectId, explanation, latest, reload, openInteractive }: {
       )}
       {ready ? (
         <>
-          <VideoPlayer projectId={projectId} spec={explanation.spec} job={ready} onRegenerateSection={(id, title) => setRegen({ id, title })} />
+          {miss && <p className="rounded-xl border border-line p-3 text-sm" role="status">{miss.detail}</p>}
+          <VideoPlayer projectId={projectId} spec={video.data ?? explanation.spec} job={ready} onRegenerateSection={(id, title) => setRegen({ id, title })} />
           {regen && (
             <form className="flex flex-wrap items-center gap-2 rounded-xl border border-line p-2" onSubmit={async (e) => { e.preventDefault(); setErr(""); try { await api(`/api/video-jobs/${ready.id}/regenerate-section`, { method: "POST", body: JSON.stringify({ sectionId: regen.id, ...(instruction.trim() ? { instruction: instruction.trim() } : {}) }) }); setInstruction(""); started(); } catch (er) { setErr(errorText(er)); } }}>
               <span className="text-[13px]">Regenerate <strong>{regen.title}</strong></span>
@@ -320,12 +323,13 @@ function TimingNote({ job }: { job: JobView }) {
 function InteractiveTab({ projectId, explanation, latest, onStarted }: { projectId: string; explanation: ExplanationView; latest: JobView | null; onStarted: () => void }) {
   // The interactive explainer needs narration timing and a scene plan: the latest job that has a storyboard.
   const job = latest?.urls.scenePlan && latest.urls.audio ? latest : explanation.ready;
+  const video = useApi<ExplanationView["spec"]>(typeof job?.urls.spec === "string" ? job.urls.spec : null);
   if (!job?.urls.scenePlan) {
     return ACTIVE(latest) ? <div className="text-[13.5px]"><p className="mb-2">The interactive explainer plays as soon as the narration is timed and the scenes are designed.</p>{latest && <JobProgress job={latest} />}</div> : (
       <div className="space-y-2"><p className="text-[13.5px]">The interactive explainer is the video&apos;s scenes, drawn live in the page and driven by the narration, so you can pause anywhere and click any part for its claims and sources.</p><CreateVideoForm explanation={explanation} onStarted={onStarted} compact /></div>
     );
   }
-  return <InteractivePlayer key={job.id} projectId={projectId} spec={explanation.spec} urls={job.urls} />;
+  return <InteractivePlayer key={job.id} projectId={projectId} spec={video.data ?? explanation.spec} urls={job.urls} />;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

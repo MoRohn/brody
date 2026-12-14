@@ -14,6 +14,76 @@ export interface Chapter {
 
 const lineRef = /:\d+(?:-\d+)?$/;
 
+// Accept only a complete, single-return power expression. The comparison is
+// arithmetic on the visible factors, never execution of imported source.
+function powerExample(source: string, name: string) {
+  const match = source.trim().match(/^export\s+function\s+(\w+)\s*\(\s*(\w+)\s*\)\s*\{\s*return\s+([\w\s*]+);?\s*\}$/);
+  if (!match || match[1] !== name) return;
+  const factors = match[3].trim().split(/\s*\*\s*/);
+  if (factors.length < 2 || factors.length > 5 || factors.some(f => f !== match[2])) return;
+  return { power: factors.length, half: 0.5 ** factors.length };
+}
+
+type AddChapter = (title: string, objective: string, visual: VisualLayout, lines: Chapter["lines"], limit?: number) => void;
+
+// Turn the dependency graph into review exercises. Distinguish static references
+// from calls and cite both ends when they resolve to source locations.
+function changeImpact(docs: DocReport, add: AddChapter, deep: boolean) {
+  const functions = docs.symbols.filter(s => s.kind === "function" && s.evidence.some(e => lineRef.test(e)) && /^[\w$.]+$/.test(s.name));
+  const locate = (name: string) => docs.files.find(f => f.path === name) ?? functions.find(s => s.name === name);
+  const label = (path: string) => path.replace(/\/index\.[^/]+$/, "").split("/").pop()!.replace(/\.[jt]sx?$/, "");
+  for (const shared of functions.slice(0, 30)) {
+    if (shared.usedBy.length < 2) continue;
+    const refs = shared.usedBy.flatMap(name => {
+      const doc = locate(name);
+      return doc ? [{ label: label(name), evidence: doc.evidence }] : [];
+    }).filter((r, i, all) => r.label && r.label !== shared.name && all.findIndex(v => v.label === r.label) === i);
+    const [a, b] = refs;
+    if (a && b) {
+      const evidence = [...shared.evidence, ...a.evidence, ...b.evidence];
+      const doc = shared.purpose.split("@summary ").pop()!.split("@")[0].trim().replace(/\.$/, "");
+      const lines = [
+        `What would you check before changing ${shared.name}?`,
+        ...(doc.length > 10 && doc.length < 130 && !/no doc comment/i.test(doc) ? [`Its documentation says “${doc}”.`] : []),
+        `The source graph links both ${a.label} and ${b.label} to ${shared.name}.`,
+        `Start at ${a.label} and find the reference. Is it a call, an import or a re-export?`,
+        ...(deep ? [`Compare that with ${b.label}. A change to the signature can affect both even when only one path runs in a test.`,
+          `Trace each reference to a concrete use before deciding which tests to rerun.`] : []),
+      ];
+      add("Who depends on this?", "Check the impact of changing a shared function.", "statement", lines.map(text => ({ text, evidence })), 8);
+      break;
+    }
+  }
+  if (!deep) return;
+  const complexity = (s: typeof functions[number]) => Number(s.process.match(/^Contains (\d+) independent execution paths/)?.[1] ?? 0);
+  const branches = functions.filter(s => complexity(s) > 1).sort((a,b) => complexity(b) - complexity(a));
+  const complex = branches[0], simple = functions.find(s => complexity(s) === 1 && s.name !== complex?.name);
+  if (complex) {
+    const evidence = complex.evidence;
+    const lines = [
+      { text: `Brody counts ${complexity(complex)} independent paths through ${complex.name}.`, evidence },
+      ...(simple ? [{ text: `Compare that with ${simple.name}, where the same analysis finds one path.`, evidence: [...evidence, ...simple.evidence] }] : []),
+      { text: `This count describes the structure of the code. It cannot tell us which branches the test suite reaches.`, evidence },
+      { text: `Find a condition in ${complex.name} and pick inputs on opposite sides of it.`, evidence },
+      { text: "Predict which result each input should produce. Then check whether the tests would catch a change to that condition.", evidence },
+    ];
+    add("Which branches need tests?", "Contrast control paths with observed coverage.", "code", lines, 8);
+  }
+  for (const caller of functions) {
+    const dependency = functions.find(s => s.name !== caller.name && caller.dependencies.includes(s.name) && s.usedBy.includes(caller.name));
+    if (!dependency) continue;
+    const evidence = [...caller.evidence, ...dependency.evidence];
+    add("One dependency in detail", "Separate a caller's contract from the helper's contract.", "statement", [
+      `The graph records a dependency from ${caller.name} to ${dependency.name}.`,
+      `Read the two definitions side by side. What does ${caller.name} pass along, and what does it do with the result?`,
+      `To isolate a regression, start with a direct check of ${dependency.name}.`,
+      `Keep that input fixed and repeat the check through ${caller.name} wherever the interface permits it.`,
+      `If only the second check fails, inspect the handoff before editing the shared code.`,
+    ].map(text => ({ text, evidence })), 7);
+    break;
+  }
+}
+
 /** Select evidence before writing a script. A sparse project can have a short story even at the highest depth. */
 export function projectStory(docs: DocReport, findings: FindingRow[], tier: DurationMode, name: string, manifest?: string): GroundedResult {
   const deep = tier === "deep", short = tier === "quick";
@@ -51,7 +121,22 @@ export function projectStory(docs: DocReport, findings: FindingRow[], tier: Dura
     const evidence = i.support.map(s => `${s.path}:${s.startLine}-${s.endLine}`);
     const example = i.expected.replace(/^([\w$]+\(-?[\d.]+\)) should return (-?[\d.]+)\.$/, "The test expects $2 from $1.");
     const result = i.claim.replace("matches all 1 supported numeric examples.", "matches the one supported example.");
-    return [{ text: example, evidence }, { text: `The static model for ${result}`, evidence }];
+    const name = i.expected.split("(")[0];
+    const formula = powerExample(i.support[0]?.quote ?? "", name);
+    const lines = [{ text: example, evidence }, { text: `The static model for ${result}`, evidence }];
+    if (formula) {
+      lines.push({ text: `Look at the return expression. It multiplies ${formula.power} copies of the input together.`, evidence });
+      if (!short) lines.push({ text: `Try the arithmetic at the midpoint. With an input of 0.5, those ${formula.power} factors give ${formula.half}.`, evidence });
+    } else if (!short) {
+      const operation = i.support[0]?.quote.match(/\bMath\.trunc\(\s*(\w+)\s*([*/])\s*(\w+)\s*\)/);
+      if (operation) {
+        const [, input, operator, factor] = operation;
+        lines.push({ text: `In ${name}, look for the ${operator === "/" ? "division by" : "multiplication by"} ${factor}.`, evidence });
+        lines.push({ text: `The code uses Math.trunc on that expression. It discards the fractional part, rounding toward zero.`, evidence });
+        if (deep) lines.push({ text: `What if the value of ${input} is negative? Compare truncation with rounding down, which moves toward negative infinity.`, evidence });
+      } else lines.push({ text: `Compare the argument passed to ${name} with the expected result. Which operation in the return path accounts for the change?`, evidence });
+    }
+    return [{ lines, name, evidence, formula }];
   });
   // A fallback list of entry points has no edges and must not be drawn as a call sequence.
   const traced = docs.runtimeFlow.narrative.some(s => s.evidence.some(x => lineRef.test(x)));
@@ -62,7 +147,7 @@ export function projectStory(docs: DocReport, findings: FindingRow[], tier: Dura
     ...intro, ...docs.executiveSummary, ...docs.architectureOverview.paragraphs,
     ...docs.files.slice(0, 5).map(f => ({ text: f.purpose, evidence: f.evidence })),
   ], short || intro.length ? 1 : 2);
-  if (examples.length) add("A worked example", "Compare the expected value with the implementation.", "code", examples.slice(0, 2), 3);
+  if (examples.length) add("A worked example", "Compare the expected value with the implementation.", "code", examples[0].lines, 9);
   if (flow.length >= 2) {
     add("Follow the trace", "Follow the path found by static analysis.", "process", flow.map((s, i) => {
       const place = s.evidence.find(x => lineRef.test(x))!.replace(lineRef, "").split("/").pop();
@@ -88,12 +173,30 @@ export function projectStory(docs: DocReport, findings: FindingRow[], tier: Dura
     if (deep || chapters.length < 5) add("Outside dependencies", "Show which integrations warrant a failure check.", "architecture",
       docs.integrations.map(x => ({ text: `The repository references ${x.name}. Check what happens to ${x.why} if ${x.name} is unavailable.`, evidence: x.where })), deep ? 6 : 2);
   }
+  if (!short && (deep || chapters.length < 4)) changeImpact(docs, add, deep);
   if (deep) {
-    if (examples.length > 2) add("Another contract", "Check where the next example applies.", "code", examples.slice(2, 4), 3);
+    const [a, b] = examples;
+    if (b) {
+      add("Another contract", "Check where the next example applies.", "code", b.lines, 9);
+      const evidence = [...a.evidence.slice(0, 2), ...b.evidence.slice(0, 2)];
+      const lines = a.formula && b.formula && a.formula.power !== b.formula.power ? [
+        `Compare ${a.name} and ${b.name}. Both expressions give zero at zero and one at one.`,
+        "A test at either endpoint alone cannot distinguish these implementations.",
+        `At the midpoint, ${a.name} gives ${a.formula.half} while ${b.name} gives ${b.formula.half}.`,
+        "Those results follow from the expressions. They are separate from the examples Brody verified.",
+        "Check whether the suite already asserts an interior value. If it does, compare the tolerance with the difference between these results.",
+      ] : [
+        `Put the tests for ${a.name} and ${b.name} side by side.`,
+        "Write down what each argument represents and what the caller expects in return.",
+        "A change can preserve the example in one test while changing a boundary case in the other.",
+        "Try a fractional argument where the contract allows it. Check the expected rounding rule before treating any difference as a defect.",
+      ];
+      add("A test that tells them apart", "Design a discriminating test from the two contracts.", "statement", lines.map(text => ({ text, evidence })), 8);
+    }
     add("What the tests cover", "Locate tests and gaps visible to static analysis.", "statement", docs.testing.paragraphs);
-    add("Deployment clues", "Separate repository configuration from the live environment.", "statement", docs.infrastructure.paragraphs, 3);
+    add("Deployment clues", "Separate repository configuration from the live environment.", "statement", docs.infrastructure.paragraphs.filter(p => p.text.split(/\s+/).length > 6), 3);
   }
-  if (chapters.length < (short ? 2 : deep ? 6 : 4) && docs.symbols.length) {
+  if (chapters.length < (short ? 2 : deep ? 5 : 4) && docs.symbols.length) {
     const documented = docs.symbols.filter(s => s.kind === "function" && s.purpose && !/no doc comment|inferred from name/i.test(s.purpose));
     add("Inside the library", "Read an operation at its definition.", "code",
       documented.slice(0, 8).map(s => ({ text: s.purpose, evidence: s.evidence })), short ? 2 : deep ? 4 : 3);
@@ -108,7 +211,7 @@ export function projectStory(docs: DocReport, findings: FindingRow[], tier: Dura
     const label = verified ? "The static review reports" : "One finding needs confirmation";
     const testGap = priority.category === "Testing" && /no tests|untested|test coverage/i.test(priority.title);
     const check = testGap ? [
-      "Brody could not trace a test to this file. Indirect coverage is still possible.",
+      `Brody could not trace a test to ${priority.filePath!.split("/").pop()}. Indirect coverage is still possible.`,
       "Check which tests exercise the relevant behavior before adding a regression case.",
     ] : verified ? [`${label} — ${priority.title.replace(/[.?!]+$/, "")}.`, priority.whyItMatters, priority.remediation]
       : [`${label} — ${priority.title.replace(/[.?!]+$/, "")}.`, `Check the evidence for ${priority.code} before making a change.`];

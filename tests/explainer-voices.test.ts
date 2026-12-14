@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { encodeWav, parseWav } from "@/lib/explainer/audio";
+import { synthesizeBySentence } from "@/lib/explainer/tts/piper";
 import { KokoroProvider } from "@/lib/explainer/tts/kokoro";
 import { EspeakProvider } from "@/lib/explainer/tts/espeak";
 import { wordsFromMarks } from "@/lib/explainer/tts/macos";
@@ -66,16 +67,39 @@ describe("Kokoro neural narration", () => {
     await expect(new KokoroProvider().synthesize({ text: "Hello", workDir: dir, voice: "../bad" })).rejects.toThrow(/Kokoro voice/);
   });
 
-  it("measures real Kokoro sentence boundaries without reporting word marks", async ctx => {
+  it("keeps sentence-level status for overlapping or incomplete provider boundaries", async ctx => {
+    const { ffmpegProblem } = await import("@/lib/explainer/media");
+    if (await ffmpegProblem()) ctx.skip();
+    for (const marks of [[[0, 100]], [[0, 300], [200, 440]], [[0, 200], [220, 1200]]]) {
+      const r = await synthesizeBySentence({ text: "Two words.", workDir: path.join(dir, "invalid-marks") }, "kokoro",
+        async (_, file) => { fs.writeFileSync(file, encodeWav(Buffer.alloc(96000))); }, {}, [marks]);
+      expect(r.timing.granularity).toBe("sentence");
+    }
+  });
+
+  it("maps actual Kokoro phoneme durations to spoken words and sentence pauses", async ctx => {
     const provider = new KokoroProvider();
     const reason = await provider.unavailableReason();
     if (reason && !process.env.REQUIRE_KOKORO) ctx.skip();
     expect(reason).toBeNull();
-    const result = await provider.synthesize({ text: "Follow the request. Check its result.", voice: "af_heart", workDir: path.join(dir, "kokoro") });
-    expect(result.timing).toEqual({ source: "segment-measured", granularity: "sentence" });
+    const result = await provider.synthesize({ text: "Follow the request. Check 199 results.", voice: "af_heart", workDir: path.join(dir, "kokoro") });
+    expect(result.timing).toEqual({ source: "provider", granularity: "word" });
+    const text = "Follow the request. Check 199 results.";
+    expect(result.words.map(w => text.slice(w.charStart, w.charEnd))).toEqual(text.split(" "));
+    expect(result.words.every((w, i) => w.endMs > w.startMs && w.endMs <= result.durationMs && (!i || w.startMs >= result.words[i - 1].endMs))).toBe(true);
+    expect(result.words[4].endMs - result.words[4].startMs).toBeGreaterThan(result.words[1].endMs - result.words[1].startMs);
     expect(result.words).toHaveLength(6);
     expect(result.words[3].startMs - result.words[2].endMs).toBeGreaterThan(180);
     expect(result.durationMs).toBeGreaterThan(1000);
+    const tokens = tokenize("The review reports — check toCents(1.99).");
+    expect(spokenText(tokens)).toBe("The review reports, check to Cents of 1.99.");
+    const uk = await provider.synthesize({ text: spokenText(tokens), voice: "bf_emma", speed: 0.94, workDir: path.join(dir, "emma") });
+    expect(uk.timing.granularity).toBe("word");
+    const timing = normalizeTiming(tokens, uk.words, { sectionId: "example", offsetMs: 0, durationMs: uk.durationMs });
+    expect(timing.interpolated).toBe(0);
+    expect(timing.words.map(w => w.text).join(" ")).toBe("The review reports — check toCents(1.99).");
+    expect(timing.words.at(-1)?.startMs).toBe(uk.words[4].startMs);
+    expect(timing.words.at(-1)?.endMs).toBe(uk.words.at(-1)?.endMs);
     expect(parseWav(fs.readFileSync(result.audioPath)).data.length).toBeGreaterThan(96000);
   }, 120_000);
 });
