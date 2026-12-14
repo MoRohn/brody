@@ -31,7 +31,9 @@ Open **Explainers** after analysis. Select a depth and **Preview explainer**. Th
 | Guided tour (`standard`, default in the project form) | 1–3 minutes | Responsibilities, handoffs, data and outside services |
 | Deep dive (`deep`) | 3–10 minutes | Entry point, additional examples, test coverage and deployment clues |
 
-These are targets. A small library can run shorter. A test example describes the checked inputs only. A list of entry points alone cannot establish call order. With an AI provider enabled, the project video can use it for guiding questions. Brody supplies the factual walkthrough from cited statements and keeps the status of open findings intact. Model requests may incur charges and are separate from speech synthesis.
+Brody checks the measured narration against the selected range, including its endpoints. Changing the tier in Video rebuilds the story from the same analysis and preserves the saved preview. The deeper tiers can compare numeric contracts, trace shared dependencies and suggest branch tests. For a small miss, Kokoro can synthesize again at a rate within 10% of normal, with new word timings. For larger misses, Brody can restore unused supported claims or trim the script. A warning beside the player and in `duration.target` identifies any remaining miss. Sparse material can still run short. [See the six live renders](validation/KOKORO.md).
+
+A test example describes the checked inputs only. A list of entry points alone cannot establish call order. With an AI provider enabled, the project video can use it for guiding questions. Brody supplies the factual walkthrough from cited statements and keeps the status of open findings intact. Model requests may incur charges and are separate from speech synthesis.
 
 Other starting points are still available.
 
@@ -97,22 +99,26 @@ spoken "nvidia dot com slash G P U", `requestCancel()` "request cancel", `80GB` 
 
 ## Kokoro neural speech
 
-Use `uv` or Python 3.10–3.13 with virtual environments. The one-time installer creates a private environment for [Kokoro ONNX](https://github.com/thewh1teagle/kokoro-onnx), downloads the [model and voice bank](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0) (about 354 MB), checks their SHA-256 digests and synthesizes a short phrase. The model stays outside the repository. Opening the app does not download it.
+Use `uv` or Python 3.10–3.13 with virtual environments. The one-time installer creates a private environment for [Kokoro ONNX](https://github.com/thewh1teagle/kokoro-onnx), downloads the [model and voice bank](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.1) (about 354 MB), checks their SHA-256 digests and synthesizes a short phrase. The model stays outside the repository. Opening the app does not download it.
 
 ```sh
 npm run kokoro:setup
 npm run kokoro:setup -- --check
 ```
 
-The second command verifies the files and speech without installing anything. For a custom location, set `BRODY_KOKORO_DIR` to the same absolute directory in the installer shell and the Brody process. Set `KOKORO_PYTHON` in the shell to choose the installer’s Python executable. Video also requires FFmpeg.
+If you installed the original audio-only export, run the first command again to replace it. The second command verifies the files, audible output and timed phonemes without installing anything. Existing videos keep their original timing. Select **New version** to render again. For a custom location, set `BRODY_KOKORO_DIR` to the same absolute directory in the installer shell and the Brody process. Set `KOKORO_PYTHON` in the shell to choose the installer’s Python executable. Video also requires FFmpeg.
 
 Automatic local voice selection prefers **Kokoro** when installed. Under **Video → Kokoro narrator**, select Heart (default), Michael, Emma or George. Explicit voice and execution settings still apply. Use **Voice & privacy** to check availability and routing. Kokoro runs on the CPU with no speech service or key. Other eligible voices can take over if synthesis fails. Check the finished video's manifest for the actual provider and voice.
+
+Kokoro synthesizes complete sentences. Brody groups the model’s timed phonemes by spoken word, preserves the offsets when joining audio and maps expanded names and numbers back to their display tokens. These timestamps describe the model's timing. They can differ from a listener’s perception of the exact onset of a sound. A standalone dash remains in the caption without receiving a fabricated speech duration.
+
+The finished video includes `word-timings.json`, `sections.json` and a manifest. Check `timing.source` and `timing.granularity` for `provider` and `word`. A missing or invalid group of marks falls back to sentence timing for that section. The validation report flags the loss of precision.
 
 ## Voices and timing (`tts/`, `timing.ts`, `beats.ts`)
 
 | Provider | Runs | Timing |
 | --- | --- | --- |
-| Kokoro (`kokoro`) | on device, no key | Measured by counting 24 kHz samples per sentence. Word times inside the sentence are estimated. |
+| Kokoro (`kokoro`) | on device, no key | Word boundaries from the timed model’s phoneme durations, mapped back to display words. Invalid or missing marks trigger a sentence-level warning. |
 | macOS on-device (`macos`) | local, no key | **measured** by the speech engine: samples written before each word callback (verified against the audio's silences: within ~20 ms) |
 | Windows speech (`windows`) | local, no key | **measured** the same way: SAPI (`System.Speech`, driven through PowerShell with the text in a file) raises `SpeakProgress` with each word's position in the audio it has written |
 | Piper (`piper`) | local | **sentence-level, measured**: each sentence synthesised alone and its samples counted; words inside a sentence are interpolated and flagged; beats snap to sentence starts |
@@ -275,7 +281,7 @@ engine is not installed; CI runs them on macOS, Windows and Linux.
 
 ## Known limitations
 
-* The macOS and Windows voices are the keyless voices with measured word timing; Kokoro, Piper and eSpeak NG give
+* Kokoro, macOS and Windows can supply word timing without a key. Piper and eSpeak NG give
   sentence-level timing only. Cloud
   voices need keys and, for repository content, permission.
 * There is no visual-critic model: Brody's AI interface is text-only, so visual quality is checked by measurement

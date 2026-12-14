@@ -54,9 +54,9 @@ Open **Explainers** on an analyzed project. Choose **Quick brief**, **Guided tou
 
 ![A worked example pairs the toCents implementation with the test that expects 199 from 1.99](docs/screenshots/kokoro-example.png)
 
-[Watch the 49-second sample with captions](https://morohn.github.io/brody/#explainer)
+[Watch the 51-second sample with captions](https://morohn.github.io/brody/#explainer)
 
-Run `npm run kokoro:setup` once for neural speech on your machine. Automatic voice selection then prefers **Kokoro Heart**. You can switch narrators in Video. Brody measures each sentence to time the animation and captions. [Voice setup and privacy](docs/EXPLAINER.md#kokoro-neural-speech)
+Run `npm run kokoro:setup` to install or upgrade Kokoro for word timing. Automatic voice selection then prefers **Kokoro Heart**. You can switch narrators in Video. Brody groups Kokoro’s phoneme durations into word timings for captions and animation. [Voice setup and privacy](docs/EXPLAINER.md#kokoro-neural-speech)
 
 ### A decision brief for leadership
 
@@ -64,7 +64,7 @@ In **Executive Deck**, choose **Decision brief** for five slides or keep **Full 
 
 ![Sample shop decision slide with finding SEC-001 and a verification request](docs/screenshots/decision-brief.png)
 
-[Compare chapters, exports and live narration on date-fns and D3 Ease](docs/validation/BRIEFINGS.md)
+[Compare chapters and deck exports](docs/validation/BRIEFINGS.md) · [Check all three tiers on date-fns and D3 Ease](docs/validation/KOKORO.md)
 
 ### Cryptographic migration planning
 
@@ -207,7 +207,7 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for design decisions and exte
 | **Search** | ⌘K across files, paths, symbols, code, findings and generated documentation, with filters. |
 | **Reports** | Every view downloads as PDF, Word or Markdown, plus a web page and JSON. The main report opens with a business Executive Summary; the Complete Technical Report keeps every finding, file, symbol and map. |
 | **Executive Deck** | A five-slide decision brief or a full 14-slide leadership deck, as editable PowerPoint with speaker notes, PDF or a web page you can present from. Every slide names the report section behind it. When the repository has them, the full deck is drawn in the project's own branding: its logo on every slide (a variant for dark backgrounds where there is one), a palette derived from its declared brand colour (CSS variables, Tailwind or theme config, web manifest) or its logo, its social card or a screenshot on the cover, and a "The product" slide of its screenshots. A switch on the Deck page draws it in Brody's style instead. |
-| **Explainers** | Start from a project or a specific result. Preview text, a diagram or an interactive explanation, then optionally render a video with captions, sources, chapters and transcript. Brody uses measured sentence timing for Kokoro and word timing when the engine supplies it. HTML/SVG and Manim render scenes. [Setup, refinement, API and MCP](docs/EXPLAINER.md). |
+| **Explainers** | Start from a project or a specific result. Preview text, a diagram or an interactive explanation, then optionally render a video with captions, sources, chapters and transcript. Brody checks the finished runtime against the selected tier and reports any gaps in word timing. HTML/SVG and Manim render scenes. [Setup, refinement, API and MCP](docs/EXPLAINER.md). |
 | **Brody bundle** | Export a whole project as one `.zip` (analysis, source with secrets redacted, reports, one-click launchers) and reopen it in any Brody with the full interface and no re-analysis. |
 
 ### Brody bundle

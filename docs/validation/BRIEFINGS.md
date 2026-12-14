@@ -1,5 +1,7 @@
 # Project explainers and decision briefs
 
+This page records the first release of tiered explainers. [The follow-up validation](KOKORO.md) covers the timed Kokoro model and all six public repository and tier combinations. The linked site sample now uses the new model.
+
 Measured on December 14, 2026 against [4d7f353](https://github.com/MoRohn/brody/commit/4d7f3531c94f1960fbdaa19ff47cd62ea0f057b4). [Watch the sample](https://morohn.github.io/brody/#explainer) or [set up Kokoro](../EXPLAINER.md#kokoro-neural-speech).
 
 ## What changed

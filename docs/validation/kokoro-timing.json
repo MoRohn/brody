@@ -1,0 +1,392 @@
+[
+  {
+    "repository": "date-fns",
+    "revision": "313b902b9a72c64501074db9bc2b9897d2db5140",
+    "tier": "quick",
+    "targetSeconds": [
+      30,
+      60
+    ],
+    "before": {
+      "durationMs": 36633,
+      "inRange": true,
+      "voice": "af_heart",
+      "timing": {
+        "source": "segment-measured",
+        "granularity": "sentence"
+      },
+      "aiModel": "claude-haiku-4-5-20251001",
+      "calls": 1,
+      "estimatedUsd": 0.001335,
+      "checksPassed": 27,
+      "warnings": [
+        "timing.fidelity"
+      ]
+    },
+    "after": {
+      "durationMs": 39633,
+      "inRange": true,
+      "voice": "af_heart",
+      "timing": {
+        "source": "provider",
+        "granularity": "word"
+      },
+      "aiModel": "claude-haiku-4-5-20251001",
+      "calls": 1,
+      "estimatedUsd": 0.001385,
+      "checksPassed": 29,
+      "warnings": [],
+      "displayWords": 77,
+      "interpolated": 0,
+      "sections": 5,
+      "beats": 8,
+      "rejectedSuggestions": 0,
+      "videoSha256": "f5ef2f3bbfc5333b36afc6d8ae0c638a051b0575ea1c74c724752221ef049227"
+    },
+    "repeat": {
+      "durationMs": 38400,
+      "inRange": true,
+      "voice": "af_heart",
+      "timing": {
+        "source": "provider",
+        "granularity": "word"
+      },
+      "aiModel": "claude-haiku-4-5-20251001",
+      "calls": 1,
+      "estimatedUsd": 0.001335,
+      "checksPassed": 29,
+      "warnings": [],
+      "displayWords": 75,
+      "interpolated": 0,
+      "sections": 5,
+      "beats": 8,
+      "rejectedSuggestions": 0,
+      "videoSha256": "cddd106b710d98dabdf0fd03fd7e1d4883573a1050d524d2cbe35130c7df7196"
+    }
+  },
+  {
+    "repository": "date-fns",
+    "revision": "313b902b9a72c64501074db9bc2b9897d2db5140",
+    "tier": "standard",
+    "targetSeconds": [
+      60,
+      180
+    ],
+    "before": {
+      "durationMs": 67700,
+      "inRange": true,
+      "voice": "af_heart",
+      "timing": {
+        "source": "segment-measured",
+        "granularity": "sentence"
+      },
+      "aiModel": "claude-haiku-4-5-20251001",
+      "calls": 1,
+      "estimatedUsd": 0.001627,
+      "checksPassed": 27,
+      "warnings": [
+        "timing.fidelity"
+      ]
+    },
+    "after": {
+      "durationMs": 83633,
+      "inRange": true,
+      "voice": "af_heart",
+      "timing": {
+        "source": "provider",
+        "granularity": "word"
+      },
+      "aiModel": "claude-haiku-4-5-20251001",
+      "calls": 1,
+      "estimatedUsd": 0.00169,
+      "checksPassed": 29,
+      "warnings": [],
+      "displayWords": 157,
+      "interpolated": 0,
+      "sections": 7,
+      "beats": 18,
+      "rejectedSuggestions": 0,
+      "videoSha256": "a663c7a9cfcb5a9dd6245ee4cb13103ee19283fd5238af337ff0e7ce9d69ed72"
+    },
+    "repeat": {
+      "durationMs": 82933,
+      "inRange": true,
+      "voice": "af_heart",
+      "timing": {
+        "source": "provider",
+        "granularity": "word"
+      },
+      "aiModel": "claude-haiku-4-5-20251001",
+      "calls": 1,
+      "estimatedUsd": 0.00168,
+      "checksPassed": 29,
+      "warnings": [],
+      "displayWords": 156,
+      "interpolated": 0,
+      "sections": 7,
+      "beats": 18,
+      "rejectedSuggestions": 0,
+      "videoSha256": "79e2d834469b2870982b4779e22b3593a53c6f22155d1f0330d1c23ebb7af453"
+    }
+  },
+  {
+    "repository": "date-fns",
+    "revision": "313b902b9a72c64501074db9bc2b9897d2db5140",
+    "tier": "deep",
+    "targetSeconds": [
+      180,
+      600
+    ],
+    "before": {
+      "durationMs": 93633,
+      "inRange": false,
+      "voice": "af_heart",
+      "timing": {
+        "source": "segment-measured",
+        "granularity": "sentence"
+      },
+      "aiModel": "claude-haiku-4-5-20251001",
+      "calls": 1,
+      "estimatedUsd": 0.001907,
+      "checksPassed": 27,
+      "warnings": [
+        "timing.fidelity"
+      ]
+    },
+    "after": {
+      "durationMs": 237200,
+      "inRange": true,
+      "voice": "af_heart",
+      "timing": {
+        "source": "provider",
+        "granularity": "word"
+      },
+      "aiModel": "claude-haiku-4-5-20251001",
+      "calls": 1,
+      "estimatedUsd": 0.002603,
+      "checksPassed": 29,
+      "warnings": [],
+      "displayWords": 523,
+      "interpolated": 0,
+      "sections": 12,
+      "beats": 54,
+      "rejectedSuggestions": 0,
+      "videoSha256": "9ad7f70cc797338cd0a6fd1a854a5606e501a897f1b749b506fa68964545824c"
+    },
+    "repeat": {
+      "durationMs": 225467,
+      "inRange": true,
+      "voice": "af_heart",
+      "timing": {
+        "source": "provider",
+        "granularity": "word"
+      },
+      "aiModel": "claude-haiku-4-5-20251001",
+      "calls": 1,
+      "estimatedUsd": 0.002518,
+      "checksPassed": 29,
+      "warnings": [],
+      "displayWords": 498,
+      "interpolated": 0,
+      "sections": 12,
+      "beats": 53,
+      "rejectedSuggestions": 2,
+      "videoSha256": "e1c337293963334b233948f714b74c05ef4805440dc95fb1fe919bb0a286a0f0"
+    }
+  },
+  {
+    "repository": "d3-ease",
+    "revision": "a0919680efc6f8e667275ba1d6330bf6a4cc9301",
+    "tier": "quick",
+    "targetSeconds": [
+      30,
+      60
+    ],
+    "before": {
+      "durationMs": 27000,
+      "inRange": false,
+      "voice": "af_heart",
+      "timing": {
+        "source": "segment-measured",
+        "granularity": "sentence"
+      },
+      "aiModel": "claude-haiku-4-5-20251001",
+      "calls": 1,
+      "estimatedUsd": 0.001279,
+      "checksPassed": 27,
+      "warnings": [
+        "timing.fidelity"
+      ]
+    },
+    "after": {
+      "durationMs": 33833,
+      "inRange": true,
+      "voice": "af_heart",
+      "timing": {
+        "source": "provider",
+        "granularity": "word"
+      },
+      "aiModel": "claude-haiku-4-5-20251001",
+      "calls": 1,
+      "estimatedUsd": 0.001316,
+      "checksPassed": 29,
+      "warnings": [],
+      "displayWords": 75,
+      "interpolated": 0,
+      "sections": 5,
+      "beats": 10,
+      "rejectedSuggestions": 0,
+      "videoSha256": "dd5535f8f6b4d2255aad31618a7a6d03ac9131505af9f9b82e16bfbf30a8eb67"
+    },
+    "repeat": {
+      "durationMs": 35100,
+      "inRange": true,
+      "voice": "af_heart",
+      "timing": {
+        "source": "provider",
+        "granularity": "word"
+      },
+      "aiModel": "claude-haiku-4-5-20251001",
+      "calls": 1,
+      "estimatedUsd": 0.001316,
+      "checksPassed": 29,
+      "warnings": [],
+      "displayWords": 79,
+      "interpolated": 0,
+      "sections": 5,
+      "beats": 10,
+      "rejectedSuggestions": 0,
+      "videoSha256": "8cf87adaa8409546ef905653cfd0f11777bb3dae57a4b5c125da258cf9e09a29"
+    }
+  },
+  {
+    "repository": "d3-ease",
+    "revision": "a0919680efc6f8e667275ba1d6330bf6a4cc9301",
+    "tier": "standard",
+    "targetSeconds": [
+      60,
+      180
+    ],
+    "before": {
+      "durationMs": 56000,
+      "inRange": false,
+      "voice": "af_heart",
+      "timing": {
+        "source": "segment-measured",
+        "granularity": "sentence"
+      },
+      "aiModel": "claude-haiku-4-5-20251001",
+      "calls": 1,
+      "estimatedUsd": 0.001539,
+      "checksPassed": 27,
+      "warnings": [
+        "timing.fidelity"
+      ]
+    },
+    "after": {
+      "durationMs": 79367,
+      "inRange": true,
+      "voice": "af_heart",
+      "timing": {
+        "source": "provider",
+        "granularity": "word"
+      },
+      "aiModel": "claude-haiku-4-5-20251001",
+      "calls": 1,
+      "estimatedUsd": 0.001719,
+      "checksPassed": 29,
+      "warnings": [],
+      "displayWords": 172,
+      "interpolated": 0,
+      "sections": 7,
+      "beats": 21,
+      "rejectedSuggestions": 2,
+      "videoSha256": "a2d7498b8fc88fe3bb7cb9a31aee9bc5eefc492af812ad2d9ebd237ada6fef87"
+    },
+    "repeat": {
+      "durationMs": 82000,
+      "inRange": true,
+      "voice": "af_heart",
+      "timing": {
+        "source": "provider",
+        "granularity": "word"
+      },
+      "aiModel": "claude-haiku-4-5-20251001",
+      "calls": 1,
+      "estimatedUsd": 0.001724,
+      "checksPassed": 29,
+      "warnings": [],
+      "displayWords": 177,
+      "interpolated": 0,
+      "sections": 7,
+      "beats": 21,
+      "rejectedSuggestions": 1,
+      "videoSha256": "8bd84b489003364ba571106acd53dbcb0b8f7f441ed411639d7ee2fe68d038e7"
+    }
+  },
+  {
+    "repository": "d3-ease",
+    "revision": "a0919680efc6f8e667275ba1d6330bf6a4cc9301",
+    "tier": "deep",
+    "targetSeconds": [
+      180,
+      600
+    ],
+    "before": {
+      "durationMs": 65533,
+      "inRange": false,
+      "voice": "af_heart",
+      "timing": {
+        "source": "segment-measured",
+        "granularity": "sentence"
+      },
+      "aiModel": "claude-haiku-4-5-20251001",
+      "calls": 1,
+      "estimatedUsd": 0.001725,
+      "checksPassed": 27,
+      "warnings": [
+        "timing.fidelity"
+      ]
+    },
+    "after": {
+      "durationMs": 194733,
+      "inRange": true,
+      "voice": "af_heart",
+      "timing": {
+        "source": "provider",
+        "granularity": "word"
+      },
+      "aiModel": "claude-haiku-4-5-20251001",
+      "calls": 1,
+      "estimatedUsd": 0.002482,
+      "checksPassed": 29,
+      "warnings": [],
+      "displayWords": 450,
+      "interpolated": 0,
+      "sections": 11,
+      "beats": 49,
+      "rejectedSuggestions": 2,
+      "videoSha256": "f97d2071aa4a5340654d17268fa07b6a831f30b3fd4deb4ed921e6efe50f6be5"
+    },
+    "repeat": {
+      "durationMs": 193867,
+      "inRange": true,
+      "voice": "af_heart",
+      "timing": {
+        "source": "provider",
+        "granularity": "word"
+      },
+      "aiModel": "claude-haiku-4-5-20251001",
+      "calls": 1,
+      "estimatedUsd": 0.002482,
+      "checksPassed": 29,
+      "warnings": [],
+      "displayWords": 451,
+      "interpolated": 0,
+      "sections": 11,
+      "beats": 49,
+      "rejectedSuggestions": 2,
+      "videoSha256": "96bf0116e5adefba07b0a7f894af1fed040274c8d4f7e54cb42ca1512425abea"
+    }
+  }
+]
