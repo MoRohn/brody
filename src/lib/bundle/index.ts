@@ -1,3 +1,4 @@
+import { investigationSchema } from "../review/evidence";
 import fs from "node:fs";
 import path from "node:path";
 import { eq, desc } from "drizzle-orm";
@@ -231,6 +232,11 @@ export async function importBundle(source: Buffer | string): Promise<ImportResul
   const symbolRows = cleanRows("symbols", schema.symbols, parseJson(parts, "data/symbols.json"));
   const relRows = cleanRows("relationships", schema.relationships, parseJson(parts, "data/relationships.json"));
   const findingRows = cleanRows("findings", schema.findings, parseJson(parts, "data/findings.json"));
+  for (const row of findingRows) if (row.investigation != null) {
+    const result = investigationSchema.safeParse(row.investigation);
+    if (!result.success) throw invalid("Invalid review investigation in bundle.");
+    row.investigation = result.data;
+  }
   const questionRows = cleanRows("questions", schema.questions, parseJson(parts, "data/questions.json"));
   const jobRows = cleanRows("jobs", schema.jobs, parseJson(parts, "data/jobs.json"));
   if (projectRows.length !== 1) throw invalid("The bundle must hold exactly one project.");

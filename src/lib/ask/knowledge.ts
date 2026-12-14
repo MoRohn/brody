@@ -15,7 +15,7 @@ export interface KnowledgeInput {
   docs?: DocReport;
   arch?: Architecture;
   assurance?: Assurance;
-  findings: Pick<FindingRow, "code" | "severity" | "title" | "category" | "filePath" | "startLine" | "endLine" | "verification" | "businessImpact">[];
+  findings: (Partial<Pick<FindingRow,"investigation">> & Pick<FindingRow, "code" | "severity" | "title" | "category" | "filePath" | "startLine" | "endLine" | "verification" | "businessImpact">)[];
 }
 
 const SEV = ["Critical", "High", "Medium", "Low", "Informational"];
@@ -136,6 +136,8 @@ export function renderKnowledge(k: KnowledgeInput, opts: { budget?: number; focu
       `Risk rating: ${s.rating}. ${clip(s.rationale.join(" "), 500)}`,
       `Findings: ${SEV.map((x) => `${s.counts[x as keyof typeof s.counts] ?? 0} ${x}`).join(", ")}.`,
       ...s.controls.filter((c) => c.status !== "na").slice(0, 10).map((c) => `- Control "${c.name}": ${c.status}. ${clip(c.detail, 160)}`),
+      ...(s.crypto?.inventory ?? []).slice(0,8).map(x => `- ${x.stage} ${x.algorithm} for ${x.purpose}, lifetime ${x.lifetime}. Deployment unknown.${refs([x.evidence])}`),
+      ...(s.crypto?.recommendations ?? []).map(r => `- Future migration · ${r.decision}. ${r.change}`),
       ...s.plan.slice(0, 5).map((x) => `- Plan (${x.priority}): ${clip(x.action, 200)}`),
     ]);
     add("Privacy (personal data) assessment", [
@@ -153,7 +155,7 @@ export function renderKnowledge(k: KnowledgeInput, opts: { budget?: number; focu
     const top = byFocus(live, focus, (f) => `${f.title} ${f.category} ${f.filePath ?? ""}`).slice(0, 14);
     add("Findings from Brody's code review", [
       `${live.length} findings: ${SEV.map((s) => `${live.filter((f) => f.severity === s).length} ${s}`).join(", ")}.`,
-      ...top.map((f) => `- ${f.code} [${f.severity}, ${f.category}] ${clip(f.title, 160)}${f.businessImpact ? `: ${clip(f.businessImpact, 160)}` : ""}${f.filePath ? refs([{ path: f.filePath, line: f.startLine ?? 1, endLine: f.endLine ?? undefined }]) : ""}`),
+      ...top.map((f) => `- ${f.code} [${f.severity}, ${f.category}, ${f.investigation?.verdict ?? f.verification}] ${clip(f.title, 160)} ${f.investigation ? clip(f.investigation.claim,200) + " " + (f.investigation.question ?? f.investigation.correction ?? "") + refs(f.investigation.support.map(s => ({path:s.path,line:s.startLine,endLine:s.endLine}))) : ""}${f.businessImpact ? `: ${clip(f.businessImpact, 160)}` : ""}${f.filePath ? refs([{ path: f.filePath, line: f.startLine ?? 1, endLine: f.endLine ?? undefined }]) : ""}`),
     ]);
   }
   add("Engineering risks", section(docs?.risks, 4));

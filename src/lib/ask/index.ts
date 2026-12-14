@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema, projectRows } from "../db/client";
+import { citations, describeDecision } from "../review/evidence";
 import type { Assurance } from "../assurance/types";
 import type { Architecture } from "../discover/types";
 import type { DocReport } from "../docs/types";
@@ -170,6 +171,7 @@ You receive:
 
 How to answer:
 - Answer the question that was asked, whatever kind it is: how it works, what it is for, who would use it, why it is built a certain way, what a part does, how good or risky it is, what to fix first, where to start reading, how to run or change it. Broad questions are answered from the analysis; specific ones from the code excerpts. Combine both whenever that helps.
+- Preserve stored review verdicts and proof scope. Never promote unresolved claims or future migration advice to confirmed defects.
 - Facts about THIS repository (what it does, names, numbers, behaviour, data, services) must come from the supplied material. Never invent files, functions, features, numbers or behaviour.
 - You may use general knowledge to explain concepts, define terms and give analogies (what an API, a database or a queue is), as long as you never present it as a fact about this repository.
 - Match the register of the question. If the asker wants a simple, ELI5, beginner or non-technical explanation, use everyday words, short sentences and one concrete analogy that you carry through, and keep file paths and code names out of the prose (they belong in the citations). Otherwise be direct and specific, naming the files, functions, routes and tables involved.
@@ -224,9 +226,16 @@ export async function askRepository(projectId: string, question: string, opts: {
   const provider = getAIProvider();
 
   const graph = graphAnswer(projectId, q);
+  const codes = new Set(q.toUpperCase().match(/\b[A-Z]{3,4}-\d{3,}\b/g));
+  const decisions = knowledge.findings.filter(f => codes.has(f.code) && f.investigation && f.verification !== "rejected");
   let answer: Answer | undefined = graph;
   // The graph's exact answer stands on its own, unless it found nothing or the asker wants it in plain language.
-  if (provider && (!graph || graph.insufficientEvidence || wantsPlainLanguage(q))) {
+  if (decisions.length) {
+    const open = decisions.some(f => f.investigation?.verdict === "unresolved");
+    answer = {question:q,mode:"analysis", confidence:open ? "low" : "high", insufficientEvidence:open, notes:[],
+      answer:decisions.map(f => [`${f.code} · ${f.title}`,...describeDecision(f.investigation!), f.investigation?.correction].filter(Boolean).join("\n")).join("\n\n"),
+      citations:decisions.flatMap(f => citations(f.investigation!).map(s => ({path:s.path,startLine:s.startLine,endLine:s.endLine,note:s.role,snippet:s.quote})))};
+  } else if (provider && (!graph || graph.insufficientEvidence || wantsPlainLanguage(q))) {
     answer = await modelAnswer(projectId, q, { provider, knowledge, earlier, broad, graph });
   } else if (!graph) {
     answer = await answerWithoutModel(projectId, q, knowledge, broad, "No AI provider is configured, so no answer was written for this exact question.");

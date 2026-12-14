@@ -199,3 +199,81 @@ describe("the sample shop", () => {
     expect(privacy.recipients.map((r) => r.name)).toContain("Stripe");
   });
 });
+
+describe("scope of encryption evidence", () => {
+  const arch = { dependencies: [{name:"@aws-sdk/client-kms", manifest:"package.json"}], externalServices: [], routes: [], envVars: [], secrets: [] } as unknown as Architecture;
+  it("keeps KMS declaration separate from storage protection", () => {
+    expect(detectControls([], arch).find(c => c.key === "encryption")).toMatchObject({
+      status:"partial", detail:expect.stringMatching(/unknown/i), observations:[expect.objectContaining({stage:"declared", scope:"@aws-sdk/client-kms"})]
+    });
+  });
+  it("limits evidence to the assigned field", () => {
+    const c = detectControls([{path:"save.ts", classification:"source", isTest:false, text:"Patient.ssn = encryptField(value);\nPatient.diagnosis = other;"}], arch).find(c => c.key === "encryption");
+    expect(c?.observations?.filter(x => x.stage === "covered").map(x => x.scope)).toEqual(["Patient.ssn"]);
+  });
+});
+
+it("keeps archive protection, key establishment and signature lifetimes distinct", async () => {
+  freshDb();
+  const {projectId} = await analyze(fromStrings({"archive.ts":[
+    "export const confidentialityYears = 10;",
+    "const payload = crypto.createCipheriv('aes-256-gcm', key, iv);",
+    "const dataKey = await crypto.subtle.wrapKey('raw', key, recipient, 'RSA-OAEP');",
+    "const manifest = await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'}, signer, bytes);",
+  ].join("\n")}),"archive");
+  const crypto = loadAssurance(projectId).security.crypto;
+  expect(crypto?.inventory.map(i => i.algorithm)).toEqual(["AES-256-GCM","RSA-OAEP","ECDSA"]);
+  expect(crypto?.inventory[1]).toMatchObject({lifetime:"10 years",stage:"observed"});
+  expect(crypto?.inventory[2].lifetime).toBe("unknown");
+  const md = buildMarkdown(projectId,{scope:"security"});
+  for (const text of ["ML-KEM","FIPS 203","ML-DSA","SLH-DSA","legacy","outside","verification lifetime"]) expect(md).toContain(text);
+});
+
+it("confirms only an explicit local schema disagreement and keeps external enforcement open", async () => {
+  freshDb();
+  for (const actual of [true,false]) {
+    const {projectId} = await analyze(fromStrings({
+      "index.ts":"export const version = 1;",
+      "policy.json":'{\n  "$schema":"https://json-schema.org/draft/2020-12/schema",\n  "properties":{"encryptionAtRest":{"const":true}}\n}',
+      "config.json":JSON.stringify({$schema:"./policy.json",encryptionAtRest:actual},null,2),
+    }));
+    const row = getDb().select().from(schema.findings).where(eq(schema.findings.projectId,projectId)).all().find(f => f.analyzer === "brody-contracts/schema");
+    const control = loadAssurance(projectId).security.controls.find(c => c.key === "encryption")!;
+    if (actual) expect(row).toBeUndefined();
+    else {
+      expect(row?.investigation).toMatchObject({verdict:"defect",source:"policy.json:3"});
+      expect(control.status).toBe("gap");
+      expect(control.detail).toContain("Runtime enforcement is unknown");
+    }
+  }
+});
+
+it("distinguishes a route binding, masked field and configured cipher from general protection", async () => {
+  const { reviewCrypto } = await import("@/lib/assurance/crypto");
+  const { fieldBound } = await import("@/lib/assurance/controls");
+  const arch = { dependencies:[],externalServices:[],envVars:[],secrets:[],routes:[
+    {file:"a.ts",line:1,method:"GET",path:"/private",kind:"api"},
+    {file:"a.ts",line:2,method:"GET",path:"/other",kind:"api"},
+  ] } as unknown as Architecture;
+  const files = [
+    {path:"a.ts",classification:"source",isTest:false,text:[
+      "app.get('/private', requireRole('reader'), handler);",
+      "app.get('/other', handler);",
+      "logger.info(maskEmail(User.email));",
+      "Patient.ssn = encryptField(value);",
+      "Patient.ssn = value;",
+      "// crypto.subtle.sign('ECDSA', key, bytes)",
+    ].join("\n")},
+    {path:"settings.yml",classification:"config",isTest:false,text:"cipher: AES-256-GCM\nsecretKey: NEVER_RETAIN_THIS"},
+  ];
+  const list = detectControls(files,arch);
+  const auth = list.find(c => c.key === "authz")!;
+  expect(auth.observations?.filter(x => x.stage === "covered").map(x => x.scope)).toEqual(["GET /private"]);
+  expect(auth.exceptions?.[0]).toContain("GET /other");
+  expect(fieldBound(list,"log-redaction",{model:"User",field:"email"})).toBe(true);
+  expect(fieldBound(list,"encryption",{model:"Patient",field:"ssn"})).toBe(false);
+  const crypto = reviewCrypto(files,arch,list);
+  expect(crypto.inventory).toMatchObject([{stage:"configured",algorithm:"AES-256-GCM"}]);
+  expect(crypto.recommendations).toEqual([]);
+  expect(JSON.stringify(crypto)).not.toContain("NEVER_RETAIN_THIS");
+});

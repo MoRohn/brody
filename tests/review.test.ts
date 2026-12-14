@@ -122,3 +122,56 @@ describe("deterministic rule engine", () => {
     expect(f.verificationNote).toContain("Deterministic pattern match");
   });
 });
+
+describe("whole citation integrity", () => {
+  const calculation = "const fee = rate * subtotal;\nreturn subtotal + fee;";
+  it("rejects a changed operator on the second line", () => {
+    expect(verifyDeterministic(draft({ evidence: calculation.replace("+", "-") }), ctxFor(file({text: calculation})))).toBeNull();
+  });
+  it("resolves a shifted quote to the exact span", () => {
+    expect(verifyDeterministic(draft({ evidence: calculation, startLine: 1 }), ctxFor(file({text: "\n" + calculation})))).toMatchObject({startLine:2, endLine:3});
+  });
+  it("does not choose between repeated excerpts by proximity", () => {
+    expect(verifyDeterministic(draft({ evidence: calculation }), ctxFor(file({text: calculation+"\n"+calculation})))).toBeNull();
+  });
+  it("preserves literal whitespace", () => {
+    expect(verifyDeterministic(draft({ evidence: 'return "a b";' }), ctxFor(file({text:'return "a  b";'})))).toBeNull();
+  });
+});
+
+it("withholds an applicable patch that leaves the same rule violation", async () => {
+  const { checkPatch } = await import("@/lib/review/patch");
+  const finding = draft({origin:"static", analyzer:"brody-rules/eval",patch:"@@ -2 +2 @@\n-  const parsed = eval(input);\n+  const parsed = eval( input );"});
+  const candidate = verifyDeterministic({...finding, origin:"ai"},ctxFor(file()))!;
+  expect(candidate.patch).toBeDefined(); // only application checked at this stage
+  expect(await checkPatch(finding, file())).toMatchObject({applies:true, staticCheck:"failed",behaviorTested:false});
+});
+
+it("keeps a second model's opinion separate from proof and preserves checked counterevidence", async () => {
+  const { verifyWithAI } = await import("@/lib/review/verify");
+  const { MockProvider } = await import("./helpers");
+  const { UsageMeter } = await import("@/lib/ai");
+  const provider = new MockProvider(() => ({verdicts:[{
+    index:0,verdict:"confirmed",reason:"Agrees",adjustedSeverity:"unchanged",
+    contract:{path:"src/run.ts",quote:"return 99;",expectation:"invented"},
+    counterEvidence:{path:"src/run.ts",quote:"return 1;"}
+  }]}));
+  const ctx = ctxFor(file());
+  const [v] = await verifyWithAI({provider, meter:new UsageMeter(), candidates:[verifyDeterministic(draft(),ctx)!],ctx});
+  expect(v.verification).toBe("needs_verification");
+  expect(v.investigation?.opinions[0]).toContain("confirmed");
+  expect(v.investigation?.expected).not.toContain("invented");
+  expect(v.investigation?.contrary[0]).toMatchObject({startLine:6,endLine:6});
+  expect(provider.calls).toHaveLength(1);
+});
+
+it("distinguishes same-line causes and preserves complementary proof references", () => {
+  const a = verifyDeterministic(draft(),ctxFor(file()))!;
+  const b = structuredClone(a);
+  b.investigation!.proofs.push({ref:"t/property",model:"t",property:"A",assumptions:["bounded input"],audit:"scoped"});
+  b.investigation!.contrary.push({path:"src/run.ts",startLine:6,endLine:6,quote:"  return 1;"});
+  const [merged,other] = dedupe([a,b,draft({title:"Incorrect access policy", whatHappens:"Different operation"})]);
+  expect(merged.investigation?.proofs[0].ref).toBe("t/property");
+  expect(merged.investigation?.contrary[0].startLine).toBe(6);
+  expect(other.title).toBe("Incorrect access policy");
+});

@@ -1,3 +1,4 @@
+import { fieldBound } from "./controls";
 import type { FindingRow } from "../db/schema";
 import type { Architecture } from "../discover/types";
 import { CHILD_MODEL, HEALTH_MODEL, SENSITIVITY_ORDER } from "./pii";
@@ -76,7 +77,7 @@ export function buildPrivacyAssessment({ arch, findings, controls, inventory }: 
   const special = inventory.filter((f) => f.sensitivity === "special");
   // A hashed password is a well-protected credential, not high-sensitivity exposure.
   const high = inventory.filter((f) => f.sensitivity === "high" && !(f.category === "credential" && f.protection !== "none"));
-  const unprotected = inventory.filter((f) => (f.sensitivity === "special" || f.sensitivity === "high") && f.protection === "none" && f.category !== "credential");
+  const unprotected = inventory.filter((f) => !fieldBound(controls,"encryption",f) && (f.sensitivity === "special" || f.sensitivity === "high") && f.protection === "none" && f.category !== "credential");
   const valuesInSource = relevant.filter((f) => /^Personal data written into/.test(f.title)).length;
 
   // ---- status ----------------------------------------------------------------------------------------------------------
@@ -84,7 +85,7 @@ export function buildPrivacyAssessment({ arch, findings, controls, inventory }: 
   const medium = relevant.filter((f) => f.severity === "Medium");
   let status: PrivacyAssessment["status"];
   if (!inventory.length && !relevant.length) status = "No personal data detected";
-  else if (severe.length || (unprotected.length && missing("encryption"))) status = "High exposure";
+  else if (severe.length || (unprotected.length)) status = "High exposure";
   else if (medium.length || (inventory.length && (missing("erasure") || missing("log-redaction")))) status = "Needs attention";
   else if (inventory.length <= 3 && !special.length && !high.length) status = "Limited personal data";
   else status = "Controls in place";
@@ -116,7 +117,7 @@ export function buildPrivacyAssessment({ arch, findings, controls, inventory }: 
   const recs: PrivacyAssessment["recommendations"] = [];
   for (const f of severe.slice(0, 4)) recs.push({ priority: "Now", action: `${f.code}: ${firstSentence(f.remediation)}`, why: firstSentence(f.businessImpact || f.whyItMatters) });
   if (inventory.length) {
-    if (unprotected.length && missing("encryption")) recs.push({ priority: "Now", action: `Encrypt or tokenise the most sensitive fields (${unprotected.slice(0, 4).map((f) => `${f.model}.${f.field}`).join(", ")}) with keys held in a key-management service.`, why: "Limits the damage of a database, backup or log leak to data an attacker cannot read." });
+    if (unprotected.length) recs.push({ priority: "Now", action: `Check the storage policy and writer before deciding whether to encrypt or tokenise these fields (${unprotected.slice(0, 4).map((f) => `${f.model}.${f.field}`).join(", ")}) with keys held in a key-management service.`, why: "Limits the damage of a database, backup or log leak to data an attacker cannot read." });
     if (missing("log-redaction")) recs.push({ priority: "Next", action: "Configure log and error-tracker redaction for personal-data keys (email, phone, password, token, address) and log user IDs instead.", why: "Logs are widely accessible and rarely covered by retention or deletion." });
     if (missing("erasure")) recs.push({ priority: "Next", action: "Build an account deletion or anonymisation flow that covers every table and processor holding the person's data.", why: "Erasure requests are a legal right in most privacy laws and are otherwise handled by hand." });
     if (missing("export")) recs.push({ priority: "Later", action: "Add a data export so people can receive a copy of their data (subject access and portability).", why: "Access requests must be answered within a month under GDPR and 45 days under CCPA." });

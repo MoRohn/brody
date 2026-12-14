@@ -3,7 +3,17 @@ import type { PiiSensitivity, Protection } from "./pii";
 export interface Loc { path: string; line?: number }
 
 /** A security or privacy control, detected from dependencies, configuration and code (never by running anything). */
+export interface ControlObservation {
+  stage: "declared" | "configured" | "observed" | "covered";
+  scope: string;
+  location: Loc;
+}
+
 export interface Control {
+  observations?: ControlObservation[];
+  requirement?: string;
+  exceptions?: string[];
+  unknowns?: string[];
   key: string;
   name: string;
   domain: "security" | "privacy";
@@ -56,6 +66,7 @@ export interface PrivacyAssessment {
 export interface OwaspRow { id: string; name: string; status: "issues" | "clear" | "limited"; findings: FindingRef[]; worst?: string; note: string }
 
 export interface SecurityAssessment {
+  crypto?: import("./crypto").CryptoReview;
   rating: Rating;
   rationale: string[];
   counts: { total: number; Critical: number; High: number; Medium: number; Low: number; Informational: number; verified: number; needsVerification: number; formal: number };

@@ -1,3 +1,4 @@
+import { describeDecision, citations } from "../review/evidence";
 import { eq } from "drizzle-orm";
 import { getDb, schema, projectRows } from "../db/client";
 import type { FindingRow, ProjectRow } from "../db/schema";
@@ -194,12 +195,12 @@ export function buildMarkdown(projectId: string, opts: { scope?: ReportScope; de
   if (concise) {
     // A scannable table of every finding, and full detail only for the few that matter most.
     out.push("| ID | Severity | Finding | Where | Fix |\n| --- | --- | --- | --- | --- |");
-    for (const f of sorted.slice(0, 40)) out.push(`| ${f.code} | ${f.severity} | ${cell(short(f.title, 90))} | ${cell(f.filePath ? `${f.filePath}${f.startLine ? `:${f.startLine}` : ""}` : "repository-wide")} | ${cell(short(f.remediation, 110))} |`);
+    for (const f of sorted.slice(0, 40)) out.push(`| ${f.code} | ${f.severity} | ${f.investigation?.verdict ?? f.verification} · ${cell(short(f.title, 90))} | ${cell(f.filePath ? `${f.filePath}${f.startLine ? `:${f.startLine}` : ""}` : "repository-wide")} | ${cell(short(f.remediation, 110))} |`);
     if (sorted.length > 40) out.push(`\n_${sorted.length - 40} more lower-priority findings are in the Complete Technical Report._`);
     const top = sorted.filter((f) => f.severity === "Critical" || f.severity === "High").slice(0, 5);
     if (top.length) {
       out.push("\n**The most important findings in brief:**\n");
-      for (const f of top) out.push(`- **${f.code} ${f.title}.** ${short(f.businessImpact || f.whyItMatters, 220)} _Fix:_ ${short(f.remediation, 160)}`);
+      for (const f of top) out.push(`- **${f.code} ${f.title}.** ${f.investigation?.verdict ?? f.verification} · ${f.investigation?.verdict === "defect" ? f.investigation.claim + " " : ""}${short(f.businessImpact || f.whyItMatters, 220)} _Next:_ ${short(f.remediation, 160)}`);
     }
   } else {
     for (const f of sorted.slice(0, 120)) out.push(findingMarkdown(f));
@@ -313,6 +314,10 @@ function findingMarkdown(f: FindingRow): string {
   lines.push(`**Recommended remediation.** ${f.remediation}\n`);
   if (f.patch) lines.push("**Suggested patch** (validated against the current file)\n", fence("diff", f.patch));
   if (f.relatedComponents.length) lines.push(`**Related components:** ${f.relatedComponents.map((c) => `\`${c}\``).join(", ")}\n`);
+  if (f.investigation) {
+    lines.push(...describeDecision(f.investigation).map(x => `- ${x}`));
+    for (const s of citations(f.investigation)) lines.push(`\n${s.role} · ${s.path}:${s.startLine}-${s.endLine}\n`,fence("",s.quote));
+  }
   if (f.verificationNote) lines.push(`_Verification: ${f.verificationNote}_\n`);
   return lines.join("\n");
 }

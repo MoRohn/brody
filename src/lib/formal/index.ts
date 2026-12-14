@@ -227,7 +227,7 @@ export async function runFormalVerification(opts: {
           whatHappens: `${p.claim} Counterexample: ${p.witness}.`, whyItMatters: p.whyItMatters || "The function returns a wrong result for an input its callers can pass.",
           remediation: `${p.remediation ? `${p.remediation} ` : ""}Add a regression test with the counterexample input (${p.witness}).`,
           relatedComponents: [t.symbol], verification: "verified",
-          verificationNote: `${proof}. The audit replayed the counterexample on the source: ${p.audit?.note.slice(0, 300) ?? ""}`, formalRef: ref,
+          verificationNote: `${proof}. Model assumptions apply. Source comparison by the model auditor: ${p.audit?.note.slice(0, 300) ?? ""}`, formalRef: ref,
         });
       } else if (p.outcome === "confirms-claim" && cand) {
         totals.claimsConfirmed++;

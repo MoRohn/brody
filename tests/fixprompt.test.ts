@@ -9,7 +9,7 @@ import type { FindingRow } from "@/lib/db/schema";
 import { buildFixPrompt, condense, SEVERITIES, titleWords } from "@/lib/review/fixprompt";
 import { GET } from "@/app/api/projects/[id]/fix-prompt/route";
 
-const finding = (o: Partial<FindingRow>): FindingRow => ({ id: o.code ?? "f", projectId: "p", code: "X-1", title: "t", category: "Correctness", severity: "Medium", confidence: "high", origin: "ai", analyzer: null, filePath: "src/a.ts", startLine: 10, endLine: 20, evidence: null, whatHappens: "w", whyItMatters: "y", businessImpact: null, remediation: "r", patch: null, relatedComponents: [], verification: "verified", verificationNote: null, area: null, ...o });
+const finding = (o: Partial<FindingRow>): FindingRow => ({ id: o.code ?? "f", projectId: "p", code: "X-1", title: "t", category: "Correctness", severity: "Medium", confidence: "high", origin: "ai", analyzer: null, filePath: "src/a.ts", startLine: 10, endLine: 20, evidence: null, whatHappens: "w", whyItMatters: "y", businessImpact: null, remediation: "r", patch: null, relatedComponents: [], verification: "verified", verificationNote: null, investigation: null, area: null, ...o });
 
 describe("condensing", () => {
   it("merges the same problem reported twice and rewordings on the same lines, never different problems", () => {

@@ -1,6 +1,6 @@
 import { blankLines } from "../analysis/rules";
 import type { Architecture } from "../discover/types";
-import type { Control, Loc } from "./types";
+import type { Control, ControlObservation, Loc } from "./types";
 
 /** The part of a file the control scan needs; LoadedFile satisfies it. */
 export interface ScanFile { path: string; name?: string; text?: string; classification: string; isTest: boolean; isExcluded?: boolean; isGenerated?: boolean }
@@ -22,7 +22,7 @@ interface Probe {
 }
 
 const PROBES: Probe[] = [
-  { key: "authz", name: "Authorization (roles and permissions)", domain: "security", text: /\b(?:hasRole|hasPermission|requireRole|requireAdmin|isAdmin\s*\(|authorize\s*\(|@PreAuthorize|@RolesAllowed|@Roles\(|permission_required|user_passes_test|PermissionRequired|can\?\s*\(|ability\.can|\bcasl\b|accessControl|rbac|checkPermission|IsAuthenticatedOrReadOnly|permission_classes)/,
+  { key: "authz", name: "Authorization (roles and permissions)", domain: "security", deps: /^(?:@casl\/ability|casbin|accesscontrol)$/, text: /\b(?:hasRole|hasPermission|requireRole|requireAdmin|isAdmin\s*\(|authorize\s*\(|@PreAuthorize|@RolesAllowed|@Roles\(|permission_required|user_passes_test|PermissionRequired|can\?\s*\(|ability\.can|\bcasl\b|accessControl|rbac|checkPermission|IsAuthenticatedOrReadOnly|permission_classes)/,
     present: "Role or permission checks were found in the code.", missing: "No role or permission check was found; authenticated users may all have the same access." },
   { key: "validation", name: "Input validation", domain: "security", deps: /^(zod|joi|yup|ajv|class-validator|express-validator|valibot|superstruct|@sinclair\/typebox|io-ts|pydantic|marshmallow|cerberus|voluptuous|wtforms|jsonschema|fluentvalidation|dry-validation|@hapi\/joi|validator)$/i, text: /\b(?:z\.object\(|Joi\.object\(|yup\.object\(|BaseModel\)|@IsString\(|@IsEmail\(|checkSchema\(|body\(\s*['"][\w.]+['"]\s*\)\.is)/,
     present: "A validation library or schema checks request input.", missing: "No validation library or schema was found; request bodies may reach business logic unchecked." },
@@ -65,7 +65,7 @@ const SCANNED = new Set(["source", "config", "schema", "ci", "infra", "manifest"
 /** Detect which controls the repository shows evidence of. Pure: no file is executed and nothing leaves the process. */
 export function detectControls(files: ScanFile[], arch: Architecture): Control[] {
   const pool = files.filter((f) => !f.isExcluded && !f.isGenerated && !f.isTest && f.text && SCANNED.has(f.classification) && f.text.length < 1_500_000);
-  const deps = arch.dependencies.map((d) => d.name);
+
   const out: Control[] = [];
 
   const authLibs = arch.dependencies.filter((d) => /^(next-auth|@auth\/|passport|jsonwebtoken|jose|@clerk\/|@auth0\/|express-jwt|express-session|lucia|better-auth|iron-session|django-allauth|flask-login|flask-jwt-extended|authlib|python-jose|pyjwt|djangorestframework-simplejwt|devise|omniauth|golang-jwt|spring-security|firebase-admin|@supabase\/auth)/i.test(d.name)).map((d) => d.name);
@@ -74,14 +74,18 @@ export function detectControls(files: ScanFile[], arch: Architecture): Control[]
   const api = arch.routes.filter((r) => r.kind === "api");
   out.push({
     key: "authn", name: "Authentication", domain: "security",
-    status: authLibs.length || authServices.length || guarded.length ? (api.length && guarded.length < api.length / 3 && !authServices.length ? "partial" : "present") : api.length ? "missing" : "na",
-    detail: authLibs.length || authServices.length ? `Uses ${[...authServices, ...authLibs].slice(0, 4).join(", ")}${api.length ? `; ${guarded.length} of ${api.length} API routes show a check at their definition` : ""}.` : guarded.length ? `Custom checks guard ${guarded.length} of ${api.length} API routes.` : api.length ? "No authentication library, provider or route guard was found." : "The project exposes no API routes.",
+    status: authLibs.length || authServices.length || guarded.length ? "partial" : api.length ? "missing" : "na",
+    detail: authLibs.length || authServices.length ? `Declared or referenced ${[...authServices, ...authLibs].slice(0, 4).join(", ")}${api.length ? `; ${guarded.length} of ${api.length} API routes show a check at their definition` : ""}. External enforcement unknown.` : guarded.length ? `Custom checks guard ${guarded.length} of ${api.length} API routes.` : api.length ? "No authentication library, provider or route guard was found." : "The project exposes no API routes.",
     evidence: guarded.slice(0, 3).map((r) => ({ path: r.file, line: r.line })),
   });
 
   for (const p of PROBES) {
     const evidence: Loc[] = [];
-    const depHits = p.deps ? deps.filter((d) => p.deps!.test(d)) : [];
+    const depHits = p.deps ? arch.dependencies.filter(d => p.deps!.test(d.name)) : [];
+    if (requirements[p.key]) {
+      out.push(scoped(p, pool, arch, depHits));
+      continue;
+    }
     if (p.text) {
       const pathOnly = p.text.source === ".";
       for (const f of pool) {
@@ -94,7 +98,7 @@ export function detectControls(files: ScanFile[], arch: Architecture): Control[]
       }
     }
     const found = depHits.length > 0 || evidence.length > 0;
-    out.push({ key: p.key, name: p.name, domain: p.domain, status: found ? "present" : "missing", detail: found ? `${p.present}${depHits.length ? ` (${depHits.slice(0, 3).join(", ")})` : ""}` : p.missing, evidence });
+    out.push({ key: p.key, name: p.name, domain: p.domain, status: evidence.length ? "present" : found ? "partial" : "missing", detail: found && !evidence.length ? `Declared ${depHits.map(d => d.name).join(", ")}. Use is unknown.` : found ? `${p.present}${depHits.length ? ` (${depHits.slice(0, 3).map(d => d.name).join(", ")})` : ""}` : p.missing, evidence });
   }
 
   const lock = files.some((f) => /^(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|poetry\.lock|Pipfile\.lock|uv\.lock|Cargo\.lock|go\.sum|Gemfile\.lock|composer\.lock)$/.test(f.name ?? f.path.split("/").pop() ?? ""));
@@ -127,4 +131,82 @@ function matchLine(f: ScanFile, re: RegExp, literal: boolean): number | undefine
     if (literal ? !code[i].includes("/re/") && re.test(raw[i]) : re.test(code[i])) return i + 1;
   }
   return undefined;
+}
+
+const requirements: Record<string,string> = {
+  authz: "ASVS v5.0.0-8.2.1 · Restrict protected functions to permitted callers.",
+  encryption: "ASVS v5.0.0-14.1.2 and 14.2.4 · Apply documented protection requirements for the data class.",
+  "log-redaction": "ASVS v5.0.0-16.2.5 · Apply the logging policy for each data class.",
+  "password-hashing": "ASVS v5.0.0-11.4.2 · Check the password storage function and parameters.",
+};
+
+const missingEvidence: Record<string,string> = {
+  authz:"Supply the route permission matrix, guard implementation and gateway bindings.",
+  encryption:"Supply the field policy, write paths, encryption implementation and storage configuration.",
+  "log-redaction":"Supply the logging policy, field filters and downstream sink configuration.",
+  "password-hashing":"Supply registration and reset writers and password hashing parameters.",
+};
+
+const assignments: Record<string,RegExp> = {
+  encryption:/^\s*([\w$]+\.[\w$]+)\s*=\s*(?:await\s+)?(?:encryptField|encryptValue|encryptData|encryptPII|crypto\.subtle\.encrypt)\s*\(/,
+  "password-hashing":/^\s*([\w$]+\.[\w$]+)\s*=\s*(?:await\s+)?(?:bcrypt\.hash|argon2\.hash|hashPassword)\s*\(/,
+  "log-redaction":/^\s*(?:console|logger)\.\w+\(\s*(?:mask\w+|redact\w+|scrub\w+)\(\s*([\w$]+\.[\w$]+)\s*\)/,
+};
+
+function scoped(p: Probe, files: ScanFile[], arch: Architecture, deps: Architecture["dependencies"]): Control {
+  const observations: ControlObservation[] = deps.slice(0,20).map(d => ({stage:"declared",scope:d.name,location:{path:d.manifest}}));
+  const exceptions: string[] = [];
+  for (const f of files) {
+    if (f.classification === "docs" || f.classification === "manifest" || observations.length >= 100) continue;
+    const lines = f.text!.split("\n");
+    const code = blanked.get(f) ?? blankLines(lines);
+    blanked.set(f,code);
+    for (let i=0; i<code.length && observations.length<100; i++) {
+      const text = code[i];
+      if (text.length > 2000 || COMMENT.test(text)) continue;
+      const write = text.match(/^\s*([\w$]+\.[\w$]+)\s*=(?!=)/);
+      if (write && assignments[p.key] && !assignments[p.key].test(text) && exceptions.length < 100 &&
+          (p.key === "encryption" || p.key === "password-hashing")) {
+        exceptions.push(`${write[1]} · unverified assignment at ${f.path}:${i+1}`);
+      }
+      const location = {path:f.path,line:i+1};
+      if (["config","infra","ci"].includes(f.classification)) {
+        const raw = lines[i];
+        if (p.text!.test(raw) || (p.key === "encryption" && /\b(?:kmsKeyId|encryptionAtRest|encryptionKey)\b/i.test(raw))) {
+          observations.push({stage:"configured",scope:f.path,location});
+        }
+        continue;
+      }
+      if (!p.text!.test(text) || /^\s*(?:import|(?:export )?function)\b/.test(text)) continue;
+      observations.push({stage:"observed",scope:f.path,location});
+      let scope = assignments[p.key]?.exec(text)?.[1];
+      if (p.key === "authz" && /^\s*\w+\.(?:get|put|post|delete|patch)\(\s*['"]{2}\s*,\s*(?:requireRole|requireAdmin|authorize)\b/.test(text)) {
+        const route = arch.routes.find(r => r.file === f.path && r.line === i+1);
+        if (route) scope = `${route.method} ${route.path}`;
+      }
+      if (scope) observations.push({stage:"covered",scope,location});
+    }
+  }
+  const covered = observations.filter(x => x.stage === "covered").map(x => x.scope);
+  const relevantExceptions = exceptions.filter(x => covered.includes(x.split(" · ")[0]));
+  if (p.key === "authz") for (const r of arch.routes.filter(r => r.kind === "api").slice(0,30)) {
+    const route = `${r.method} ${r.path}`;
+    if (!covered.includes(route)) relevantExceptions.push(`${route} · local permission binding unknown`);
+  }
+  const unknowns = [missingEvidence[p.key],"External enforcement and all other paths remain unknown."];
+  const detail = [
+    deps.length ? `Declared ${deps.slice(0,3).map(d => d.name).join(", ")}.` : "",
+    covered.length ? `Source binding only for ${covered.slice(0,5).join(", ")}.` : observations.length ? "Operation coverage unknown." : "No local evidence found.",
+    unknowns.join(" "),
+  ].filter(Boolean).join(" ");
+  return {key:p.key, name:p.name,domain:p.domain,status:observations.length ? "partial" : "missing",
+    detail,observations,requirement:requirements[p.key],unknowns,exceptions:relevantExceptions,
+    evidence:observations.map(x => x.location).filter((x,i,a) => a.findIndex(y => x.path===y.path && x.line===y.line)===i).slice(0,5)};
+}
+
+export function fieldBound(controls:Control[],key:string,field:{model:string;field:string}) {
+  const c = controls.find(c => c.key === key);
+  const scope = `${field.model}.${field.field}`;
+  return !!c?.observations?.some(x => x.stage === "covered" && x.scope === scope) &&
+    !c.exceptions?.some(x => x.startsWith(scope + " · "));
 }

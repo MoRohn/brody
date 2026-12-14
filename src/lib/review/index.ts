@@ -1,3 +1,4 @@
+import { configurationContracts } from "./contracts";
 import { eq } from "drizzle-orm";
 import type { FileChecks } from "../parse/types";
 import { runEslint, runGo, runPython, runTypeScriptSyntax, type AnalyzerStatus } from "../analysis/analyzers";
@@ -11,9 +12,13 @@ import { loadProjectFiles } from "../graph/build";
 import { UsageMeter, type AIProvider } from "../ai";
 import { formalAvailability, runFormalVerification, type FormalReport } from "../formal";
 import { newId } from "../util/ids";
+import { investigate, record, addProof, masked } from "./investigate";
+import { investigationSchema } from "./evidence";
+import { checkPatch } from "./patch";
+import { unitDecisions } from "./units";
 import { runAiReview } from "./ai";
 import { assignCodes, dedupe, verifyDeterministic, verifyWithAI } from "./verify";
-import type { FindingDraft } from "./types";
+import { SEVERITY_ORDER, type FindingDraft } from "./types";
 import { pushAll } from "../util/arrays";
 
 export * from "./types";
@@ -107,6 +112,10 @@ export async function runReview(opts: {
   const rels = projectRows(schema.relationships, projectId);
   const ctx = { filesByPath, symbols, rels };
 
+  const decisions = await unitDecisions(ctx,opts.isCancelled);
+  decisions.push(...await configurationContracts(ctx,stat.assurance.controls,opts.isCancelled));
+  stat.analyzers.push({name:"brody-contracts", status:"ran", findings:decisions.length, detail:"Checked typed unit conversions and local configuration contracts."});
+  stat.drafts.push(...decisions);
   let aiDrafts: FindingDraft[] = [];
   let passes: { key: string; label: string; calls: number; findings: number; failed: number }[] = [];
   let reviewedFiles = 0;
@@ -127,6 +136,14 @@ export async function runReview(opts: {
     else droppedUngrounded++;
   }
   if (droppedUngrounded) opts.onProgress?.(`Dropped ${droppedUngrounded} AI candidate(s) whose cited code could not be found in the repository`);
+
+  const ranked = [...candidates,...stat.drafts.filter(d => !d.investigation && (d.category === "Security" || d.category === "Privacy"))]
+    .sort((a,b) => SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity));
+  for (const d of ranked.slice(0,config.ai.maxFindingsVerified)) {
+    if (opts.isCancelled?.()) break;
+    d.investigation ??= record(d,ctx);
+    await investigate(d,projectId,ctx);
+  }
 
   // Formal verification: Lean settles the claims it can model (a proof outranks an opinion) and hunts for defects in the
   // most complex functions. Claims it settles skip the AI verifier.
@@ -156,10 +173,36 @@ export async function runReview(opts: {
   const rejected = candidates.filter((c) => c.verification === "rejected").length + droppedUngrounded;
   candidates = candidates.filter((c) => c.verification !== "rejected");
   // AI findings that were never checked by the AI verifier stay flagged "needs verification".
-  const merged = dedupe([...stat.drafts, ...formalDrafts, ...candidates]);
+  const all = [...stat.drafts, ...formalDrafts, ...candidates];
+  for (const d of all) {
+    d.investigation ??= record(d,ctx);
+    addProof(d,formal);
+    if (d.investigation.verdict === "unresolved") d.verification = "needs_verification";
+  }
+  const merged = dedupe(all);
+  for (const d of merged) {
+    const e = d.investigation!;
+    const f = ctx.filesByPath.get(d.filePath ?? "");
+    if (d.patch && f?.text && !opts.isCancelled?.()) {
+      e.patch = await checkPatch(d,f,ctx);
+      if (e.patch.staticCheck === "passed") {
+        e.assertion ??= `Assert that ${d.analyzer} reports zero occurrences in ${f.path} and verify the expected output with a regression test.`;
+      } else d.patch = undefined;
+    } else d.patch = undefined;
+    if (d.evidence) d.evidence = masked(d.evidence);
+    if (d.origin !== "static") {
+      d.title = masked(d.title);
+      d.whatHappens = masked(d.whatHappens);
+      d.whyItMatters = masked(d.whyItMatters);
+      d.businessImpact = d.businessImpact && masked(d.businessImpact);
+      d.remediation = masked(d.remediation);
+      d.verificationNote = d.verificationNote && masked(d.verificationNote);
+    }
+    if (e.verdict === "unresolved" && !d.patch) d.remediation = e.question!;
+  }
   const coded = assignCodes(merged);
   // Link every proof to the finding it produced or settled, so the report can show the Lean source beside it.
-  const codeByRef = new Map(coded.filter((f) => f.formalRef).map((f) => [f.formalRef!, f.code]));
+  const codeByRef = new Map(coded.flatMap(f => f.investigation!.proofs.map(p => [p.ref,f.code] as const)));
   for (const t of formal.targets) for (const p of t.properties) p.findingCode = codeByRef.get(`${t.id}/${p.theorem}`);
 
   // Area assignment for filtering.
@@ -169,7 +212,7 @@ export async function runReview(opts: {
       id: newId("fnd"), projectId, code: f.code, title: f.title, category: f.category, severity: f.severity, confidence: f.confidence, origin: f.origin, analyzer: f.analyzer ?? null,
       filePath: f.filePath ?? null, startLine: f.startLine ?? null, endLine: f.endLine ?? null, evidence: f.evidence ?? null, whatHappens: f.whatHappens, whyItMatters: f.whyItMatters,
       businessImpact: f.businessImpact ?? null, remediation: f.remediation, patch: f.patch ?? null, relatedComponents: f.relatedComponents ?? [], verification: f.verification ?? "needs_verification",
-      verificationNote: f.verificationNote ?? null, area: (f.filePath ? filesByPath.get(f.filePath)?.area : null) ?? null,
+      investigation: investigationSchema.parse(f.investigation), verificationNote: f.verificationNote ?? null, area: (f.filePath ? filesByPath.get(f.filePath)?.area : null) ?? null,
     }));
     for (let i = 0; i < rows.length; i += 100) tx.insert(schema.findings).values(rows.slice(i, i + 100)).run();
   });

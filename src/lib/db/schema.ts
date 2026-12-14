@@ -175,6 +175,7 @@ export const findings = sqliteTable(
     /** verified | needs_verification | rejected */
     verification: text("verification").notNull().default("needs_verification"),
     verificationNote: text("verification_note"),
+    investigation: text("investigation", { mode: "json" }).$type<import("../review/evidence").Investigation>(),
     area: text("area"),
   },
   (t) => [index("findings_project_idx").on(t.projectId)],

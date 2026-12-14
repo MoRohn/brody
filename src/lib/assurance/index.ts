@@ -1,3 +1,4 @@
+import { reviewCrypto, type CryptoReview } from "./crypto";
 import { eq } from "drizzle-orm";
 import { getDb, projectRows, schema } from "../db/client";
 import type { Architecture } from "../discover/types";
@@ -14,7 +15,7 @@ export type * from "./types";
 export { classifyFinding, OWASP } from "./taxonomy";
 export { classifyField, detectPiiValues, PII_CATEGORIES, SENSITIVITY_LABEL } from "./pii";
 
-export interface AssuranceScan { controls: Control[]; inventory: PiiField[]; drafts: FindingDraft[] }
+export interface AssuranceScan { crypto?: CryptoReview; controls: Control[]; inventory: PiiField[]; drafts: FindingDraft[] }
 
 /** The deterministic part of the assessments that runs with static analysis: controls, the PII inventory and privacy findings. */
 export function scanAssurance(files: ScanFile[], arch: Architecture): AssuranceScan {
@@ -27,7 +28,7 @@ export function scanAssurance(files: ScanFile[], arch: Architecture): AssuranceS
     pw.status = "na";
     pw.detail = "No password field or sign-in route was found, so passwords do not appear to be handled here.";
   }
-  return { controls, inventory, drafts: privacyFindings(files, arch, inventory, controls) };
+  return { crypto:reviewCrypto(files,arch,controls), controls, inventory, drafts: privacyFindings(files, arch, inventory, controls) };
 }
 
 type PipelineInfo = { analyzers?: { name: string; status: string }[]; ai?: { ran: boolean; reviewedFiles?: number } } | null | undefined;
@@ -38,7 +39,7 @@ export function buildAssurance(projectId: string, arch: Architecture, opts: { sc
   const findings = projectRows(schema.findings, projectId);
   return {
     generatedAt: Date.now(),
-    security: buildSecurityAssessment({ arch, findings, controls: scan.controls, pipeline: opts.pipeline, formal: opts.formal }),
+    security: { crypto:scan.crypto, ...buildSecurityAssessment({ arch, findings, controls: scan.controls, pipeline: opts.pipeline, formal: opts.formal }) },
     privacy: buildPrivacyAssessment({ arch, findings, controls: scan.controls, inventory: scan.inventory }),
   };
 }

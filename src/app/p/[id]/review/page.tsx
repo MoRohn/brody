@@ -6,6 +6,7 @@ import { DownloadMenu } from "@/components/download";
 import { FixPromptButton } from "@/components/fix-prompt";
 import { Chip, Empty, ErrorBox, Loading, OriginBadge, SeverityBadge, SourceLink } from "@/components/ui";
 import { useApi } from "@/lib/client";
+import { describeDecision, citations } from "@/lib/review/evidence";
 import type { FindingRow } from "@/lib/db/schema";
 
 type Finding = Omit<FindingRow, "projectId">;
@@ -115,12 +116,20 @@ export default function ReviewPage() {
             {selected.filePath && <div className="mt-1 text-sm"><SourceLink projectId={id} cite={`${selected.filePath}${selected.startLine ? `:${selected.startLine}${selected.endLine && selected.endLine !== selected.startLine ? `-${selected.endLine}` : ""}` : ""}`} /> {selected.area && <span className="text-muted">· {selected.area}</span>} · <Link href={`/p/${id}/map?impactFile=${encodeURIComponent(selected.filePath)}`}>Change impact</Link></div>}
             {selected.analyzer && <div className="mt-1 text-xs text-muted">Produced by <span className="mono">{selected.analyzer}</span>{selected.origin === "static" ? " (deterministic analysis)" : selected.origin === "formal" ? " (machine-checked proof)" : " (AI judgement, checked against the source)"}</div>}
             {(selected.origin === "formal" || /formal proof/.test(selected.verificationNote ?? "")) && <div className="mt-1 text-xs"><Link href={`/p/${id}/proofs`}>See the Lean model and proof →</Link></div>}
-            {selected.evidence && <><div className="h-label mb-1 mt-4">Evidence</div><pre tabIndex={0}>{selected.evidence}</pre></>}
+            {selected.investigation && <div className="mt-3"><Chip>{selected.investigation.verdict.replace("_", " ")}</Chip></div>}
             <div className="h-label mb-1 mt-4">What happens</div><p>{selected.whatHappens}</p>
             <div className="h-label mb-1 mt-3">Why it matters</div><p>{selected.whyItMatters}</p>
             {selected.businessImpact && <><div className="h-label mb-1 mt-3">Business impact</div><p>{selected.businessImpact}</p></>}
-            <div className="h-label mb-1 mt-3">Recommended remediation</div><p>{selected.remediation}</p>
-            {selected.patch && <><div className="h-label mb-1 mt-3">Suggested patch <span className="normal-case tracking-normal text-muted">(applies cleanly to the current file)</span></div><Diff patch={selected.patch} /></>}
+            <div className="h-label mb-1 mt-3">Next action</div><p>{selected.remediation}</p>
+            {selected.investigation && <details className="card mt-4 p-3 text-sm">
+              <summary className="cursor-pointer font-medium">Evidence, alternatives and verification</summary>
+              {describeDecision(selected.investigation).map((text,i) => <p className="mt-2 break-words" key={i}>{text}</p>)}
+              {citations(selected.investigation).map((s,i) => <div className="mt-3" key={i}>
+                <span className="mr-2 text-muted">{s.role}</span><SourceLink projectId={id} cite={`${s.path}:${s.startLine}-${s.endLine}`} />
+                <pre tabIndex={0}>{s.quote}</pre></div>)}
+            </details>}
+            {selected.evidence && !selected.investigation?.support.length && <><div className="h-label mb-1 mt-4">Evidence</div><pre tabIndex={0}>{selected.evidence}</pre></>}
+            {selected.patch && <><div className="h-label mb-1 mt-3">Suggested patch <span className="normal-case tracking-normal text-muted">(applies to snapshot · behavior untested)</span></div><Diff patch={selected.patch} /></>}
             {selected.relatedComponents.length > 0 && <><div className="h-label mb-1 mt-3">Related components</div><div className="flex flex-wrap gap-1">{selected.relatedComponents.map((c) => <Chip key={c}><span className="mono">{c}</span></Chip>)}</div></>}
             {selected.verificationNote && <><div className="h-label mb-1 mt-3">How this was verified</div><p className="text-[13px] text-muted">{selected.verificationNote}</p></>}
           </article>

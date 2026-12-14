@@ -114,7 +114,7 @@ export function indexFindingsAndDocs(projectId: string, docs: { id: string; titl
     const rows: (typeof schema.indexEntries.$inferInsert)[] = [];
     for (const f of findings) {
       if (f.verification === "rejected") continue;
-      const text = `${f.code} ${f.title} ${f.whatHappens} ${f.whyItMatters} ${f.remediation}`;
+      const text = `${f.code} [${f.investigation?.verdict ?? f.verification}] ${f.title} ${f.whatHappens} ${f.whyItMatters} ${f.remediation}`;
       rows.push({ projectId, kind: "finding", refId: f.id, filePath: f.filePath, title: `${f.code} ${f.title}`, terms: [...tokenize(f.title), ...tokenize(f.category), ...tokenize(f.severity), ...tokenize(f.filePath ?? ""), ...tokenize(f.whatHappens).slice(0, 40)].join(" "), text: text.slice(0, 1200), embedding: null });
     }
     for (const d of docs) rows.push({ projectId, kind: "doc", refId: d.id, filePath: d.path ?? null, title: d.title, terms: [...tokenize(d.title), ...tokenize(d.text).slice(0, 300)].join(" "), text: d.text.slice(0, 1500), embedding: null });
@@ -188,6 +188,7 @@ function passes(e: Entry, f: SearchFilters): boolean {
 }
 
 export interface RetrievalOptions extends SearchFilters {
+  lexicalOnly?: boolean;
   /** Include a raw-content scan across file text. */
   includeCode?: boolean;
   /** Provide a precomputed query embedding for semantic scoring. */
@@ -203,7 +204,7 @@ export async function search(projectId: string, query: string, opts: RetrievalOp
   if (!q) return [];
   let queryEmbedding = opts.queryEmbedding;
   const provider = getAIProvider();
-  if (!queryEmbedding && provider?.embed && idx.entries.some((e) => e.embedding)) {
+  if (!opts.lexicalOnly && !queryEmbedding && provider?.embed && idx.entries.some((e) => e.embedding)) {
     try { queryEmbedding = (await withDeadline(provider.embed([query]), config.ai.healthTimeoutMs, "Embedding the question"))[0]; } catch { /* optional */ }
   }
   const k1 = 1.4, b = 0.6;

@@ -9,6 +9,9 @@ export const CATEGORY_PREFIX: Record<Category, string> = {
 };
 
 export interface FindingDraft {
+  missingFact?: string;
+  alternative?: string;
+  investigation?: import("./evidence").Investigation;
   title: string;
   category: Category;
   severity: Severity;

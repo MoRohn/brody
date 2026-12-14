@@ -9,7 +9,7 @@ import { useApi } from "@/lib/client";
 type Tone = "neutral" | "ok" | "warn" | "info" | "danger";
 const RATING_TONE: Record<SecurityAssessment["rating"], Tone> = { Critical: "danger", High: "danger", Elevated: "warn", Moderate: "info", Low: "ok" };
 const STATUS_TONE: Record<PrivacyAssessment["status"], Tone> = { "High exposure": "danger", "Needs attention": "warn", "Controls in place": "ok", "Limited personal data": "info", "No personal data detected": "neutral" };
-const CONTROL: Record<Control["status"], { label: string; tone: Tone }> = { present: { label: "In place", tone: "ok" }, partial: { label: "Partial", tone: "warn" }, missing: { label: "Not found", tone: "warn" }, gap: { label: "Weakness found", tone: "danger" }, na: { label: "Not applicable", tone: "neutral" } };
+const CONTROL: Record<Control["status"], { label: string; tone: Tone }> = { present: { label: "Evidence found", tone: "ok" }, partial: { label: "Partial", tone: "warn" }, missing: { label: "Not found", tone: "warn" }, gap: { label: "Weakness found", tone: "danger" }, na: { label: "Not applicable", tone: "neutral" } };
 const SENS: Record<string, { label: string; tone: Tone }> = { special: { label: "Special category", tone: "danger" }, high: { label: "High", tone: "danger" }, moderate: { label: "Moderate", tone: "warn" }, low: { label: "Low", tone: "neutral" } };
 const TONE_VAR: Record<Tone, string> = { danger: "var(--high)", warn: "var(--med)", info: "var(--info)", ok: "var(--line)", neutral: "var(--line)" };
 const cite = (p: { path: string; line?: number }) => `${p.path}${p.line ? `:${p.line}` : ""}`;
@@ -31,7 +31,13 @@ function Controls({ id, controls }: { id: string; controls: Control[] }) {
           <tr key={c.key}>
             <td className="font-medium">{c.name}</td>
             <td><Chip tone={CONTROL[c.status].tone}>{CONTROL[c.status].label}</Chip></td>
-            <td className="text-[13px]">{c.detail}{c.evidence.length > 0 && <div className="mt-0.5 flex flex-wrap gap-x-2">{c.evidence.slice(0, 3).map((e) => <SourceLink key={cite(e)} projectId={id} cite={cite(e)} />)}</div>}</td>
+            <td className="text-[13px]">{c.detail}
+              {c.requirement && <details className="mt-2"><summary className="cursor-pointer">Scope and requirement</summary>
+                <p>{c.requirement}</p>
+                {c.observations?.map((o,i) => <p key={i}>{o.stage} · {o.scope} · <SourceLink projectId={id} cite={cite(o.location)} /></p>)}
+                {c.exceptions?.map((x,i) => <p key={i}>{x}</p>)}
+              </details>}
+              {c.evidence.length > 0 && <div className="mt-0.5 flex flex-wrap gap-x-2">{c.evidence.slice(0, 3).map((e) => <SourceLink key={cite(e)} projectId={id} cite={cite(e)} />)}</div>}</td>
           </tr>
         ))}
       </tbody></table>
@@ -102,6 +108,24 @@ function SecurityView({ id, a }: { id: string; a: SecurityAssessment }) {
       <Controls id={id} controls={a.controls} />
       <SectionTitle right={<Link href={`/p/${id}/review?category=Security`} className="text-sm">Open in Code Review →</Link>}>Security findings</SectionTitle>
       <Findings id={id} list={a.findings} empty="No security findings" />
+      {!!a.crypto?.inventory.length && <>
+        <SectionTitle>Cryptographic migration planning</SectionTitle>
+        <p className="text-sm text-muted">Source evidence only. Deployment and peer support remain unverified. These recommendations do not affect the current risk rating.</p>
+        {a.crypto.recommendations.map(r => <details className="card mt-2 p-3 text-sm" key={r.decision}>
+          <summary className="cursor-pointer"><strong>{r.decision}</strong> · {r.reason}</summary>
+          <p className="my-2">{r.change}</p>
+          {[r.prerequisites,r.tests,r.rollout,r.rollback,r.closure,r.retained].map((s,i) => s && <p className="mt-1" key={i}>{s}</p>)}
+        </details>)}
+        <details className="card mt-2 p-3 text-sm">
+          <summary className="cursor-pointer">Inventory and offline references</summary>
+          {a.crypto.inventory.map((x,i) => <div className="mt-3" key={i}>
+            <strong>{x.purpose} · {x.algorithm}</strong> · {x.stage} · <SourceLink projectId={id} cite={cite(x.evidence)} />
+            <p>Asset {x.asset} · Consumer {x.consumer} · Provider {x.provider} · Version {x.version} · Lifetime {x.lifetime} {x.requirement && <SourceLink projectId={id} cite={cite(x.requirement)} />}</p>
+            <p className="text-muted">{x.unknowns.join(" ")}</p>
+          </div>)}
+          {a.crypto.policy.map(([title,use]) => <p key={title} className="mt-2">{title} · {use}</p>)}
+        </details>
+      </>}
       <SectionTitle>Remediation plan</SectionTitle>
       <Plan rows={a.plan} />
       <ul className="mt-2 list-disc pl-5 text-xs text-muted">{a.coverage.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
@@ -116,7 +140,7 @@ function PrivacyView({ id, p }: { id: string; p: PrivacyAssessment }) {
       <div className="mt-2"><Verdict label="Personal data status" value={p.status} tone={STATUS_TONE[p.status]} reasons={p.rationale} /></div>
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
         <Stat label="PII fields" value={p.counts.fields} /><Stat label="Data models" value={p.counts.models} /><Stat label="Special category" value={p.counts.special} /><Stat label="High sensitivity" value={p.counts.high} />
-        <Stat label="Unprotected sensitive" value={p.counts.unprotectedSensitive} /><Stat label="Third parties" value={p.counts.recipients} /><Stat label="Findings" value={p.counts.findings} />
+        <Stat label="Protection unclear" value={p.counts.unprotectedSensitive} /><Stat label="Third parties" value={p.counts.recipients} /><Stat label="Findings" value={p.counts.findings} />
       </div>
       <SectionTitle>Personal data inventory</SectionTitle>
       {p.fields.length === 0 ? <div className="card"><Empty title="No data-model field was recognised as personal data" /></div> : (

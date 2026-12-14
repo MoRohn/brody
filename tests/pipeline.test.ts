@@ -72,12 +72,17 @@ describe("end-to-end pipeline on the fixture repository (no AI)", () => {
     expect(flow.models).toContain("Order");
   });
 
-  it("produces verified, evidence-carrying findings from static analysis only", () => {
+  it("separates deterministic observations from unresolved security claims", () => {
     const findings = getDb().select().from(schema.findings).where(eq(schema.findings.projectId, res.projectId)).all();
     const titles = findings.map((f) => f.title);
     expect(titles).toEqual(expect.arrayContaining(["Dynamic code evaluation with eval()", "SQL query assembled by string concatenation or interpolation", "Exception swallowed by an empty catch/except block"]));
     expect(findings.some((f) => f.title.includes("Likely secret committed in src/config.ts"))).toBe(true);
-    expect(findings.every((f) => f.origin === "static" && f.verification === "verified")).toBe(true);
+    expect(findings.every(f => f.origin === "static" && f.investigation)).toBe(true);
+    expect(findings.some(f => f.verification === "verified")).toBe(true);
+    for (const f of findings) {
+      if (["Security","Privacy"].includes(f.category)) expect(f.investigation?.verdict).toBe("unresolved");
+      expect(f.verification).toBe(f.investigation?.verdict === "unresolved" ? "needs_verification" : "verified");
+    }
     const ev = findings.find((f) => f.title.includes("eval()"))!;
     expect(ev.filePath).toBe("src/routes/auth.ts");
     expect(ev.startLine).toBe(20);

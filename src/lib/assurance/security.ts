@@ -64,11 +64,11 @@ export function buildSecurityAssessment({ arch, findings, controls, pipeline, fo
   });
 
   // ---- rating ------------------------------------------------------------------------------------------------------------
-  const confirmed = (s: string) => sec.filter((f) => f.severity === s && (f.verification === "verified" || f.origin !== "ai")).length;
+  const confirmed = (s: string) => sec.filter((f) => f.severity === s && f.verification === "verified").length;
   const rating: Rating = counts.Critical ? "Critical" : counts.High >= 3 || (counts.High && confirmed("High")) ? "High" : counts.High || counts.Medium >= 4 ? "Elevated" : counts.Medium || counts.Low >= 5 ? "Moderate" : "Low";
   const rationale: string[] = [];
   if (counts.Critical) rationale.push(`${counts.Critical} critical issue${counts.Critical > 1 ? "s" : ""} could lead directly to compromise or data exposure: ${sec.filter((f) => f.severity === "Critical").slice(0, 3).map((f) => `${f.code} ${f.title}`).join("; ")}.`);
-  if (counts.High) rationale.push(`${counts.High} high-severity issue${counts.High > 1 ? "s" : ""} (${confirmed("High")} confirmed by a static analyzer, formal proof or verification).`);
+  if (counts.High) rationale.push(`${counts.High} high-severity issue${counts.High > 1 ? "s" : ""} (${confirmed("High")} verified within their stated scope).`);
   if (counts.Medium) rationale.push(`${counts.Medium} medium-severity issue${counts.Medium > 1 ? "s weaken" : " weakens"} defence in depth.`);
   const gaps = controls.filter((c) => c.domain === "security" && (c.status === "missing" || c.status === "gap") && ["authn", "password-hashing", "validation", "rate-limit", "headers", "secrets-management", "dependency-scanning"].includes(c.key));
   if (gaps.length) rationale.push(`Controls not found or weak: ${gaps.map((c) => c.name.charAt(0).toLowerCase() + c.name.slice(1)).join(", ")}.`);
@@ -81,7 +81,7 @@ export function buildSecurityAssessment({ arch, findings, controls, pipeline, fo
   for (const f of sec) {
     if (f.severity === "Informational") continue;
     const priority = f.severity === "Critical" || f.severity === "High" ? "Now" : f.severity === "Medium" ? "Next" : "Later";
-    const key = `${priority}:${f.analyzer ?? f.title}`;
+    const key = `${priority}:${f.investigation?.question ?? f.analyzer ?? f.title}`;
     const g = grouped.get(key);
     if (g) g.refs.push(f.code);
     else grouped.set(key, { priority, action: firstSentence(f.remediation), refs: [f.code] });

@@ -8,12 +8,12 @@ const cell = (s: string | number | null | undefined) => String(s ?? "").replace(
 const at = (p: { path: string; line?: number }) => `\`${p.path}${p.line ? `:${p.line}` : ""}\``;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-const CONTROL_STATUS: Record<Control["status"], string> = { present: "In place", partial: "Partial", missing: "Not found", gap: "Weakness found", na: "Not applicable" };
+const CONTROL_STATUS: Record<Control["status"], string> = { present: "Evidence found", partial: "Partial", missing: "Not found", gap: "Weakness found", na: "Not applicable" };
 const SOURCE = (f: FindingRef) => (f.origin === "static" ? "Static analyzer" : f.origin === "formal" ? "Proved (Lean 4)" : "AI-inferred") + (f.verification === "verified" ? "" : ", needs verification");
 
 function controlsTable(controls: Control[], out: string[]): void {
   out.push("| Control | Status | What was found | Evidence |", "| --- | --- | --- | --- |");
-  for (const c of controls) out.push(`| ${cell(c.name)} | **${CONTROL_STATUS[c.status]}** | ${cell(c.detail)} | ${c.evidence.length ? c.evidence.slice(0, 2).map(at).join(", ") : "—"} |`);
+  for (const c of controls) out.push(`| ${cell(c.name)} | **${CONTROL_STATUS[c.status]}** | ${cell([c.detail,c.requirement,...(c.observations ?? []).map(o => `${o.stage} ${o.scope} at ${at(o.location)}`),...(c.exceptions ?? [])].filter(Boolean).join(" "))} | ${c.evidence.length ? c.evidence.slice(0, 2).map(at).join(", ") : "—"} |`);
 }
 
 function findingsTable(list: FindingRef[], out: string[], limit: number, withClass = true): void {
@@ -32,7 +32,7 @@ export function securityParts(a: SecurityAssessment, concise = false): Part[] {
     for (const r of a.rationale) out.push(`- ${r}`);
     const c = a.counts;
     out.push("", "| Critical | High | Medium | Low | Informational | Verified | Needs verification |", "| --- | --- | --- | --- | --- | --- | --- |", `| **${c.Critical}** | **${c.High}** | **${c.Medium}** | **${c.Low}** | **${c.Informational}** | ${c.verified} | ${c.needsVerification} |`, "");
-    out.push("_The rating follows the most severe confirmed issues: **Critical** when any critical issue exists, **High** for confirmed high-severity issues, **Elevated** for unconfirmed high or several medium issues, **Moderate** for medium or many low issues, and **Low** otherwise. It is a triage aid, not a certification._");
+    out.push("_The rating includes potential impact from open findings: **Critical** when any critical issue exists, **High** for confirmed high-severity issues, **Elevated** for unconfirmed high or several medium issues, **Moderate** for medium or many low issues, and **Low** otherwise. It is a triage aid, not a certification._");
   });
 
   part("sa-surface", "Attack Surface", (out) => {
@@ -62,7 +62,15 @@ export function securityParts(a: SecurityAssessment, concise = false): Part[] {
     out.push("\n_\"No issues detected\" means the checks that ran found nothing, not that the category is proven safe._");
   });
 
-  part("sa-controls", "Security Controls", (out) => controlsTable(a.controls, out));
+  part("sa-controls", "Security Controls", (out) => {
+    controlsTable(a.controls, out);
+    if (!a.crypto?.inventory.length) return;
+    out.push("\n### Cryptographic migration planning\n", "Source evidence only. Deployment and peer support are unknown. No impact on the current risk rating.\n");
+    for (const r of a.crypto.recommendations) out.push(`**${r.decision}** · ${r.reason}`,"",r.change,r.prerequisites,r.tests,r.rollout,r.rollback,r.closure,r.retained ?? "","");
+    for (const x of a.crypto.inventory) out.push(`- ${x.stage} · ${x.purpose} · ${x.algorithm} at ${at(x.evidence)}. Asset ${x.asset}, consumer ${x.consumer}, provider ${x.provider}, version ${x.version}, lifetime ${x.lifetime} ${x.requirement ? at(x.requirement) : ""}. ${x.unknowns.join(" ")}`);
+    out.push("\n**Policy references**\n");
+    for (const [title,use,url] of a.crypto.policy) out.push(`- [${title}](${url}) · ${use}`);
+  });
 
   part("sa-findings", "Security Findings", (out) => {
     out.push(`${plural(a.findings.length, "finding")} bear on security (the Security, Privacy and Dependencies categories and anything mapped to OWASP). Full evidence, impact and patches for each are in the Code Review.\n`);
@@ -92,8 +100,8 @@ export function privacyParts(p: PrivacyAssessment, concise = false): Part[] {
     out.push(`> **Personal data status: ${p.status}**\n`);
     for (const r of p.rationale) out.push(`- ${r}`);
     const c = p.counts;
-    out.push("", "| PII fields | Data models | Special category | High sensitivity | Sensitive and unprotected | Third parties | Findings |", "| --- | --- | --- | --- | --- | --- | --- |", `| **${c.fields}** | **${c.models}** | **${c.special}** | **${c.high}** | **${c.unprotectedSensitive}** | **${c.recipients}** | **${c.findings}** |`, "");
-    out.push("_Status levels: **High exposure** (a high or critical privacy issue, or sensitive data stored unprotected with no encryption in the code), **Needs attention** (medium issues or missing core privacy controls), **Controls in place**, **Limited personal data** and **No personal data detected**._");
+    out.push("", "| PII fields | Data models | Special category | High sensitivity | Sensitive, protection unclear | Third parties | Findings |", "| --- | --- | --- | --- | --- | --- | --- |", `| **${c.fields}** | **${c.models}** | **${c.special}** | **${c.high}** | **${c.unprotectedSensitive}** | **${c.recipients}** | **${c.findings}** |`, "");
+    out.push("_Status levels: **High exposure** (a high or critical privacy issue, or sensitive data with no clear protection evidence), **Needs attention** (medium issues or missing core privacy controls), **Controls in place**, **Limited personal data** and **No personal data detected**._");
   });
 
   part("pr-inventory", "Personal Data Inventory", (out) => {

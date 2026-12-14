@@ -1,3 +1,12 @@
+import { scanText } from "../analysis/rules";
+import type { LoadedFile } from "../graph/build";
+import { grammarKeyFor, parseWithTreeSitter } from "../parse/treesitter";
+import type { Investigation } from "./evidence";
+import type { FindingDraft } from "./types";
+import { masked } from "./investigate";
+import { unitDecisions } from "./units";
+import type { VerifyContext } from "./verify";
+
 /**
  * Minimal unified-diff applier used to validate AI-suggested patches against
  * the real file before they are shown. A patch that does not apply cleanly is
@@ -18,7 +27,7 @@ interface Hunk {
 function parseHunks(diff: string): Hunk[] {
   const hunks: Hunk[] = [];
   let cur: Hunk | null = null;
-  for (const raw of diff.split("\n")) {
+  for (const raw of diff.replace(/\n$/, "").split("\n")) {
     const h = raw.match(/^@@\s+-(\d+)(?:,\d+)?\s+\+\d+(?:,\d+)?\s+@@/);
     if (h || /^@@(\s*@@)?(\s.*)?$/.test(raw)) {
       cur = { oldStart: h ? Number(h[1]) : null, lines: [] };
@@ -45,7 +54,7 @@ export function applyUnifiedDiff(original: string, diff: string): PatchResult {
     const oldLines = h.lines.filter((l) => l.op !== "+").map((l) => l.text);
     const newLines = h.lines.filter((l) => l.op !== "-").map((l) => l.text);
     if (!oldLines.some((l) => l.trim())) return { ok: false, reason: "hunk has no anchoring context" };
-    const matches = (at: number) => at >= 0 && at + oldLines.length <= lines.length && oldLines.every((l, i) => lines[at + i].trimEnd() === l.trimEnd());
+    const matches = (at: number) => at >= 0 && at + oldLines.length <= lines.length && oldLines.every((l, i) => lines[at + i] === l);
     if (h.oldStart === null) {
       // No line numbers: the removed and context lines must occur exactly once, so the patch cannot land in the wrong place.
       const at: number[] = [];
@@ -59,9 +68,11 @@ export function applyUnifiedDiff(original: string, diff: string): PatchResult {
     let pos = h.oldStart - 1 + offset;
     if (!matches(pos)) {
       let found = -1;
-      for (let d = 1; d <= 40 && found < 0; d++) {
-        if (matches(pos - d)) found = pos - d;
-        else if (matches(pos + d)) found = pos + d;
+      for (let d = 1; d <= 40; d++) {
+        for (const at of [pos-d,pos+d]) if (matches(at)) {
+          if (found !== -1) return {ok:false,reason:"ambiguous drifted hunk"};
+          found = at;
+        }
       }
       if (found < 0) return { ok: false, reason: `hunk at line ${h.oldStart} does not match the file` };
       pos = found;
@@ -70,4 +81,37 @@ export function applyUnifiedDiff(original: string, diff: string): PatchResult {
     offset += newLines.length - oldLines.length;
   }
   return { ok: true, result: lines.join("\n") };
+}
+
+/** Static validation operates exclusively on a copy, with Brody's own parser and rules. */
+export async function checkPatch(d: FindingDraft, file: LoadedFile, ctx?: VerifyContext): Promise<NonNullable<Investigation["patch"]>> {
+  const diff = d.patch ?? "";
+  const unknown = (reason:string, applies=false) => ({applies, staticCheck:"unknown" as const, behaviorTested:false as const, reason});
+  const headers = [...diff.matchAll(/^(?:--- |\+\+\+ |\*\*\* Update File: )(.+)$/gm)];
+  if (headers.length > 2 || headers.some(h => h[1].replace(/^[ab]\//,"") !== file.path) ||
+      /^(?:diff --git|\*\*\* (?:Add|Delete|Move) File)/m.test(diff) || masked(diff) !== diff) return unknown("Unsupported target or sensitive diff.");
+  const applied = applyUnifiedDiff(file.text!,diff);
+  if (!applied.ok) return unknown(applied.reason!);
+  const text = applied.result!;
+  const fail = (reason:string) => ({applies:true, staticCheck:"failed" as const, behaviorTested:false as const, reason});
+  const key = grammarKeyFor(file.language,file.path);
+  if (!key) return unknown("No grammar available.",true);
+  const parsed = await parseWithTreeSitter(key,text);
+  if (!parsed) return unknown("Parser unavailable.",true);
+  try {
+    if (parsed.rootNode.hasError) return fail("Changed file has syntax errors.");
+  } finally { parsed.delete(); }
+  if (!text.trim() || text === file.text || /brody-ignore/.test(diff)) return fail("No reviewable correction.");
+  const before = scanText(file.path,file.language,file.text!,file.isTest);
+  const after = scanText(file.path,file.language,text,file.isTest);
+  if (after.some(a => !before.some(b => b.analyzer === a.analyzer))) return fail("Another rule was triggered.");
+  if (d.analyzer === "brody-contracts/units" && ctx) {
+    const results = await unitDecisions(ctx,undefined,{...file,text});
+    if (!results.some(r => r.investigation?.cause === d.investigation?.cause && r.investigation?.verdict === "correct" &&
+      r.investigation?.assertion === d.investigation?.assertion)) return fail("The original unit contract did not pass.");
+  } else if (d.analyzer?.startsWith("brody-rules/")) {
+    if (!before.some(b => b.analyzer === d.analyzer && b.startLine === d.startLine) || after.some(a => a.analyzer === d.analyzer))
+      return fail("The original rule did not clear.");
+  } else return unknown("Syntax passed. No independent static rule resolves this claim.",true);
+  return {applies:true, staticCheck:"passed", behaviorTested:false, reason:"Reparsed the copy and repeated the applicable rule."};
 }

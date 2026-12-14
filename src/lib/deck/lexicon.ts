@@ -81,9 +81,9 @@ const RULE_TEXT: Record<string, Issue> = {
 
 /** Privacy checks share one analyzer name, so they are recognised by what they report. */
 const PRIVACY_TEXT: [RegExp, Issue][] = [
-  [/password/i, R("Passwords are not stored safely", "Store passwords only as secure hashes")],
+  [/password/i, R("Password storage needs review", "Verify password hashing on every write path")],
   [/security code/i, R("Card security codes are kept, which card rules forbid", "Stop storing card security codes")],
-  [/without field-level encryption/i, R("The most sensitive personal data is not encrypted", "Encrypt the most sensitive personal data")],
+  [/without field-level encryption/i, R("Protection for sensitive fields is uncertain", "Check how sensitive fields are protected")],
   [/delete a person/i, R("No way to delete a customer's data on request", "Add a way to delete a customer's data")],
   [/personal data written into/i, R("Real personal data kept in the code", "Remove real personal data from the code")],
 ];
