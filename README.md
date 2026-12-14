@@ -5,9 +5,10 @@
   <img src="docs/brand/masthead-light.svg" alt="Brody: repo intel and code review, bro" width="100%">
 </picture>
 
-**Repository intelligence for any codebase.**
-Evidence-backed code review, Lean 4 proofs of real defects, plain-language system explanations,
-interactive code maps and executive reports, with the cost of every AI request shown live.
+**Follow a finding from the call site to the evidence.**
+
+Brody maps a codebase, checks review findings against the source and explains the results.
+Run locally with static analysis, or add AI review and Lean 4 proofs.
 
 [![CI](https://github.com/MoRohn/brody/actions/workflows/ci.yml/badge.svg)](https://github.com/MoRohn/brody/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-1B4965)](LICENSE)
@@ -19,11 +20,11 @@ Next.js 16 · TypeScript · SQLite · Lean 4 · Claude or OpenAI
 
 </div>
 
-![Brody's Code Review: a verified finding with evidence, business impact, remediation and a patch validated against the real file](docs/screenshots/review.png)
+![Brody traces a double conversion in invoice.ts and suggests passing cents directly to the formatter](docs/screenshots/invoice-review.png)
 
-Give Brody a folder, a ZIP or a GitHub repository. It parses the code with real parsers, builds a symbol and dependency graph, reviews it with deterministic analyzers and (optionally) AI, **proves** what it can with the Lean 4 theorem prover, checks every claim against the source, explains what the system does at every level from one function to the whole product, and draws an interactive map of how it fits together.
+Give Brody a folder, a ZIP or a GitHub repository. It maps symbols and dependencies, explains the system and produces reports for engineers and leadership. **Brody never executes imported code.** Optional AI passes use graph facts and selected excerpts. The usage gauge shows tokens and estimated cost as requests finish.
 
-An AI model never receives "the whole repo". It reasons over structured repository knowledge (symbols, the call graph, routes, models, retrieved excerpts), and everything it says must cite lines that exist. Imported code is treated as untrusted data and is **never executed**.
+**New in review** · [Compare three callers](#one-formatter-three-callers) · [Explore migration planning](#cryptographic-migration-planning) · [See live results on date-fns and D3 Ease](#public-repository-results)
 
 ```
 INGEST → PARSE → SYMBOL & DEPENDENCY GRAPH → RETRIEVE → ANALYZE → PROVE → VERIFY → EXPLAIN → MAP → REPORT
@@ -35,15 +36,29 @@ INGEST → PARSE → SYMBOL & DEPENDENCY GRAPH → RETRIEVE → ANALYZE → PROV
 
 ## Tour
 
-### Findings you can trust
+### One formatter, three callers
 
-Open a finding to inspect its impact, evidence, alternative explanations and next action. Ask Repository accepts the finding ID offline. Brody checks proposed edits in memory and records whether they apply and pass a repeated static check. [Review evidence and migration readiness](docs/validation/REVIEW_INTELLIGENCE.md) describes the supported contracts, measured results and limits.
+The `display` function accepts cents and divides by 100. Brody checks what each caller supplies. Open a finding to see the source lines, alternatives and suggested next step, or ask about its ID offline in **Ask Repository**.
 
-### Defects proved, not guessed
+| Caller | What Brody can establish | Next step |
+| --- | --- | --- |
+| `invoice.ts` · `display(total / 100)` | With 12,500 cents, the two divisions produce `$1.25` instead of `$125.00`. | Pass `total` directly. |
+| `receipt.ts` · `display(payment)` | The typed amount stays in cents until the formatter converts it. | Keep the call as written. |
+| `estimate.ts` · `display(amount)` | The upstream value has no declared unit. | Confirm the unit before editing. |
+
+Brody checks whether a proposed edit applies to a copy of the snapshot. Where a static check can run again, the result is recorded separately. Run your own tests before accepting the change.
+
+### Cryptographic migration planning
+
+![Security and Privacy separates protection of archive keys from payload encryption and manifest signatures](docs/screenshots/migration.png)
+
+**Security & Privacy** distinguishes a declared control from evidence that it protects a particular field or operation. In this archive example, Brody separates RSA-OAEP key protection, AES-256-GCM payload encryption and ECDSA manifest signatures. The plan lists compatibility checks and rollback steps. Deployed controls and peer support still need confirmation. [Read the review and migration guide](docs/validation/REVIEW_INTELLIGENCE.md).
+
+### Proofs and their assumptions
 
 ![Formal Proofs: a function modelled in Lean 4, its modelling assumptions, the divergences the fidelity audit weighed, and guarantees proved with the axioms each rests on](docs/screenshots/proofs.png)
 
-The most complex and riskiest functions are modelled in **Lean 4** and checked by Lean's proof kernel. Brody proves guarantees, proves **concrete counterexamples** for real defects (the exact input that breaks the code, ready to become a regression test), confirms AI claims with a proof, and removes false positives by proving the claimed failure cannot happen. A proof counts only if Lean accepts it with nothing beyond its standard axioms, and only after an audit confirms that the model matches the source.
+Brody selects functions for modelling in **Lean 4**. Lean checks properties and concrete counterexamples against the model. An AI audit compares the model with the source. Inspect the assumptions and any divergence before using a result. A counterexample gives you a specific input to turn into a regression test.
 
 ### Know what every run costs
 
@@ -84,7 +99,7 @@ The **Code Map** goes from functional areas to files to a single symbol, marks r
 </tr>
 </table>
 
-<sub>Screenshots are taken with <code>npm run screenshots</code> at a mix of brightness levels: half Dark or Darkest, a quarter Default and a quarter Bright.</sub>
+<sub>The invoice and archive screenshots show a small offline example. The rest of the tour uses <code>npm run screenshots</code> at several brightness levels.</sub>
 
 ## Quick start
 
@@ -161,7 +176,7 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for design decisions and exte
 | --- | --- |
 | **Intake** | Upload files, a folder or a ZIP, or import from GitHub (branch, tag, commit, optional token for private repositories). Repository metadata is shown before analysis; long waits show the current step, a moving progress bar and live timers. |
 | **Overview** | What the system is, what it does, how it works, its technology, statistics and the engineering review, answerable in about 30 seconds. No meaningless quality score. |
-| **Code Review** | Findings with ID (`SEC-004`), severity, confidence, file and lines, evidence, plain-English behaviour, why it matters, business impact, remediation and a validated patch. Filter by severity, category, source, status, confidence and functional area. **AI fix prompt** condenses every open issue (rewordings of one problem merged, ordered by severity) with its fix, validated patch and evidence into one Markdown prompt for Claude Code, Cursor, Copilot or ChatGPT: copy it or download the `.md` (`GET /api/projects/:id/fix-prompt`). |
+| **Code Review** | Findings with ID (`SEC-004`), severity, confidence, file and lines, evidence, plain-English behaviour, why it matters, business impact, remediation and a proposed patch where available. Filter by severity, category, source, status, confidence and functional area. **AI fix prompt** condenses every open issue (rewordings of one problem merged, ordered by severity) with its fix, validated patch and evidence into one Markdown prompt for Claude Code, Cursor, Copilot or ChatGPT: copy it or download the `.md` (`GET /api/projects/:id/fix-prompt`). |
 | **Security & Privacy** | A **security assessment**: overall risk rating with its reasons, attack surface (routes without a visible check, state-changing and sensitive routes, secrets, sensitive configuration), OWASP Top 10 (2021) coverage, CWE-mapped findings, the security controls found in the code (authentication, authorization, validation, rate limiting, headers, CSRF, password hashing, encryption, logging, audit trail, dependency and secret scanning) and a Now / Next / Later remediation plan. A **privacy & PII review**: personal-data status, a field-level inventory classified by category and sensitivity with the protection visible for each field, data subjects, third parties likely to receive personal data, privacy controls (log redaction, response filtering, erasure, data export, consent, retention, privacy notice), regulatory indicators (GDPR, CCPA/CPRA, PCI DSS, HIPAA, BIPA, COPPA) and recommendations. Both use the same stored verdicts as Code Review and download as their own reports. |
 | **Formal Proofs** | Lean 4 models of the riskiest functions, with guarantees, counterexamples, confirmed and refuted AI claims, the axioms each proof rests on, the modelling assumptions and the fidelity audit. |
 | **AI usage and cost** | Live tokens and estimated cost in the header of every project page and on the progress screen: model and provider, input, output and cache tokens, requests, a per-step breakdown and the pricing basis. Fallback models are listed and priced separately. |
@@ -215,7 +230,7 @@ OpenAI-compatible endpoints differ, so the client adapts and remembers: `max_com
 
 Imported code is **untrusted data** and is never executed.
 
-* ZIPs are read in memory with entry-count, size and compression-ratio limits; `..`, absolute and drive paths are rejected and symlinks skipped.
+* Browser uploads are staged on disk. ZIPs have entry-count, size and compression-ratio limits; `..`, absolute and drive paths are rejected and symlinks skipped.
 * Analyzers only parse: TypeScript syntax, ESLint with an embedded config (repository configs are JavaScript and are ignored), Python `ast` in isolated mode, Ruff `--isolated`, `gofmt -e`. `mypy` and `go vet` are deliberately not run because they load plugins or resolve modules. Subprocesses use no shell, a minimal environment and a timeout.
 * Lean source is written by a model that read untrusted code, so it is treated as hostile: every construct that can execute code or fake a proof is refused before Lean runs (`#eval` and every `#` command, `import`, `macro`/`syntax`/`elab`, `initialize`, `unsafe`, `extern`/`implemented_by`, `native_decide`, `IO`, `set_option`, `sorry`, `axiom`), and Lean runs with no inherited environment, a private temporary directory, a memory cap, a heartbeat limit and a hard kill. `FORMAL_SANDBOX` can add an isolation wrapper such as bubblewrap without network.
 * **Add Lean** only fetches elan's official installer and the pinned Lean toolchain, runs them without the server's environment (no API keys or tokens), and can only be started from Brody's own pages: cross-site and non-JSON requests are refused. It is not offered in Docker, where the image ships Lean.
@@ -227,16 +242,36 @@ Imported code is **untrusted data** and is never executed.
 
 ## Testing and validation
 
+### Public repository results
+
+On 14 December 2026, Brody reviewed focused excerpts from date-fns and D3 Ease with Anthropic `claude-opus-5`. The model flagged all five target errors on the baseline. Brody previously left them unresolved. The new static checks compare the implementation with literal numeric expectations across JS/TS modules.
+
+| Paired review | [Before](https://github.com/MoRohn/brody/commit/35057c57729a318f97f25153dfd6c0e5f3eb4c39) | [After](https://github.com/MoRohn/brody/commit/d5fe8561384256f1e7c6dbf33ba39d6cc8cb95ab) |
+| --- | ---: | ---: |
+| Target errors verified | 0/5 | 5/5 |
+| Good versions explicitly matched | 0/5 | 5/5 |
+| Verified false positives on good versions | 0 | 0 |
+| Corrections restoring upstream source byte for byte | 0 | 3 |
+
+The cases cover [one historical signed-zero bug](https://github.com/date-fns/date-fns/commit/882ced61c692c7c4a79eaaec6eb07cb9c8c9195b), four deliberately introduced arithmetic errors and five good versions. Two repairs were withheld because the evidence did not identify a unique edit. These are focused regression checks. They cannot estimate accuracy across arbitrary repositories.
+
+A separate offline scan matched 175 numeric examples across 23 functions. See the [method, scope and reproduction commands](docs/validation/PUBLIC_REVIEW.md) and [per-case results](docs/validation/public-review-results.json).
+
+### Run the checks
+
 ```bash
-npm run validate    # everything below with zero warnings allowed, plus both production builds and the performance budgets
-npm test            # 493 unit and integration tests, including formal verification against the real Lean kernel
-npm run test:e2e    # Playwright: the full workflow and downloads, 4 widths x 5 brightness levels, axe accessibility, keyboard, performance budgets
-npm run benchmark -- --budget 200 1000   # pipeline speed and memory, failing if a budget is exceeded
-npm run verify:ai   # live check of your AI provider on the sample repository (billable: about $3 with gpt-5)
-npm run screenshots -- --url http://brody:3003 --shop <id> --self <id>   # regenerate the images in this README
+npm run validate    # types, lint, tests, production builds and performance budgets
+npm test            # unit and integration tests, including Lean checks when installed
+npm run test:e2e    # Playwright workflows, downloads, accessibility and performance
+npm run benchmark -- --budget 200 1000
+npm run verify:crypto  # local interoperability check, requires ML-KEM and ML-DSA support
+npm run verify:ai      # live sample-shop analysis, billable
+node site/build.mjs    # build and check the GitHub Pages site
 ```
 
-CI runs `npm run validate` and the browser suite on every push, and the tests and production build on macOS and Windows as well as Linux. The full validation of this repository (syntax, correctness, performance, styling, accessibility, live AI behaviour and cost, downloads, Docker) is in [`docs/validation/VALIDATION_REPORT.pdf`](docs/validation/VALIDATION_REPORT.pdf), with Brody's analysis of its own code in [`docs/validation/self-analysis/`](docs/validation/self-analysis). Headline numbers: 3,000 source files analyse in about 6 seconds; every page loads in under 60 ms with 159 to 232 KB of JavaScript; no serious or critical accessibility violations at any brightness level; a live `gpt-5` analysis of the sample repository costs about $3.30.
+[GitHub Actions](https://github.com/MoRohn/brody/actions/workflows/ci.yml) runs tests and production builds on Linux, macOS and Windows. Linux runs `npm run validate -- --quick` with Lean required, followed by Playwright in Chromium. Platform and tool availability determine which optional tests run.
+
+For historical measurements, see the [earlier validation report](docs/validation/VALIDATION_REPORT.pdf) and [Brody’s self-analysis](docs/validation/self-analysis).
 
 ## Project layout
 
@@ -265,8 +300,8 @@ fixtures/sample-shop  the demonstration repository
 ## Known limitations
 
 * **Formal verification proves facts about a model of the code.** Lean guarantees the proofs; whether the model matches the source is judged by an AI audit, so every result lists its modelling assumptions and a proof the audit disputes is never used. Floating-point arithmetic, string processing and IO-heavy code are not modelled. A property Lean could not prove is *unproven*, which says nothing about whether it holds.
-* **AI cost.** With a reasoning model such as `gpt-5`, a small project costs a few dollars, about 60% of it formal verification. The usage gauge shows it live; `FORMAL_MAX_TARGETS` or `FORMAL_VERIFICATION=off` bound it.
-* The live AI path is verified with OpenAI `gpt-5`; the Anthropic path is verified against test doubles.
+* **AI cost and coverage.** Live checks include [Anthropic](docs/validation/PUBLIC_REVIEW.md) and [an earlier OpenAI `gpt-5` run](docs/validation/VALIDATION_REPORT.pdf). Requests, cost and model responses vary. Use `FORMAL_MAX_TARGETS` or `FORMAL_VERIFICATION=off` to limit formal modelling.
+* **Static checks have limits.** Numeric comparisons cover supported literal examples and a bounded set of expressions. Nested schema checks cover local scalar constraints. Dynamic inputs, external enforcement and untested branches can remain unresolved.
 * Call and data-flow graphs come from static, name-based resolution. Dynamic dispatch, reflection, dependency injection and runtime-registered routes are not visible; edges carry confidence scores.
 * Languages without a tree-sitter grammar here (Kotlin, Swift, Scala, C/C++, Dart, …) use text inspection, so their symbols and imports are approximate.
 * The security assessment and PII review are static. Controls configured outside the repository (a gateway, the database platform, cloud settings) show as not found, personal data is recognised from field names rather than stored values, dependency CVEs are not looked up (Brody works offline), and regulatory indicators are not legal advice.

@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Brody — repository intelligence you can check</title>
-  <meta name="description" content="Brody reviews a repository with evidence, Lean 4 proofs, plain-language explanations, and code maps. It never executes the code it analyzes.">
+  <meta name="description" content="Trace a finding across files, check it against test examples and plan cryptographic migrations. Explore Brody’s results on date-fns and D3 Ease.">
   <link rel="canonical" href="https://morohn.github.io/brody/">
   <meta name="theme-color" content="#d2e0e9" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#15283a" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Brody">
   <meta property="og:title" content="Brody — repository intelligence you can check">
-  <meta property="og:description" content="Evidence-backed code review, Lean 4 proofs of real defects, plain-language explanations, and interactive code maps. Brody never executes the code it analyzes.">
+  <meta property="og:description" content="Trace a finding across files, check it against test examples and plan cryptographic migrations. Explore Brody’s results on date-fns and D3 Ease.">
   <meta property="og:url" content="https://morohn.github.io/brody/">
   <meta property="og:image" content="https://morohn.github.io/brody/media/og.jpg">
   <meta property="og:image:type" content="image/jpeg">
@@ -21,17 +21,17 @@
   <meta property="og:locale" content="en_US">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Brody — repository intelligence you can check">
-  <meta name="twitter:description" content="Evidence-backed code review, Lean 4 proofs, plain-language explanations, and code maps. The code under analysis is never executed.">
+  <meta name="twitter:description" content="Trace a finding across files, check it against test examples and plan cryptographic migrations. Explore Brody’s results on date-fns and D3 Ease.">
   <meta name="twitter:image" content="https://morohn.github.io/brody/media/og.jpg">
   <meta name="twitter:image:alt" content="Brody: repository intelligence you can check. Evidence-backed review, Lean 4 proofs, code maps, and live AI cost.">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=20261214">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "SoftwareSourceCode",
     "name": "Brody",
-    "description": "Repository intelligence: evidence-backed code review, Lean 4 proofs of real defects, plain-language system explanations, interactive code maps, and executive reports. Imported code is never executed.",
+    "description": "Local repository analysis with code maps, cross-file evidence, optional AI review, Lean 4 proofs and cryptographic migration planning.",
     "url": "https://morohn.github.io/brody/",
     "codeRepository": "https://github.com/MoRohn/brody",
     "programmingLanguage": "TypeScript",
@@ -92,20 +92,22 @@
         <div>
           <p class="eyebrow">Open source · TypeScript · Next.js</p>
           <h1 id="hero-title">Repository intelligence you can check against the code.</h1>
-          <p class="lede">Give Brody a folder, a ZIP, or a GitHub repository. It parses with real parsers, builds a symbol and dependency graph, reviews with deterministic analyzers and optional AI, and proves what it can with Lean 4. A claim that does not cite lines that exist is dropped. The code it analyzes is never executed.</p>
+          <p class="lede">Why does a $125 invoice show up as $1.25? Brody follows the amount across files and shows where it gets converted twice. Bring a folder, ZIP or GitHub repository. Start offline and add AI review when you want it.</p>
           <div class="actions">
             <a class="btn btn-primary" href="#quick-start">Quick start</a>
-            <a class="btn btn-ghost" href="https://github.com/MoRohn/brody">View the source</a>
+            <a class="btn btn-ghost" href="#example">Compare three callers</a>
           </div>
           <ul class="chips">
-            <li>Evidence on every finding</li>
+            <li>Cross-file checks</li>
             <li>Lean 4 proofs</li>
             <li>Live AI cost</li>
           </ul>
         </div>
         <figure class="frame">
-          <img src="media/review.webp" width="2880" height="2000" alt="Code review: a verified finding with evidence, business impact, remediation, and a patch validated against the real file." fetchpriority="high">
-          <figcaption>Code review. Static analysis, AI review, and formal proofs stay labelled apart.</figcaption>
+          <a href="media/invoice-review.webp">
+            <img src="media/invoice-review.webp" width="2880" height="1480" alt="Enlarge the invoice review showing a double conversion and a proposed one-line edit." fetchpriority="high">
+          </a>
+          <figcaption>Brody traces the extra division to <code>invoice.ts</code> and checks the edit against the imported file.</figcaption>
         </figure>
       </div>
     </section>
@@ -113,16 +115,16 @@
     <div class="promises">
       <ul class="wrap promise-grid">
         <li class="promise">
-          <strong>Citations, or it does not ship</strong>
-          <p>An AI finding survives only if its file exists, the quoted evidence is in that file, and a suggested patch applies to the real source. Otherwise it is dropped or marked Needs verification.</p>
+          <strong>Check the evidence</strong>
+          <p>Open the quoted lines behind a finding. See which claims a static check confirms and which still need a reviewer.</p>
         </li>
         <li class="promise">
-          <strong>Proofs go through Lean’s kernel</strong>
-          <p>A theorem counts only when Lean accepts it with nothing beyond its standard axioms. A separate audit checks that the model matches the source, and replays every counterexample on the original code.</p>
+          <strong>Inspect a proof</strong>
+          <p>Lean 4 checks the property on a model of the function. An AI audit compares that model with the source and records the assumptions.</p>
         </li>
         <li class="promise">
-          <strong>The model never sees the whole repo</strong>
-          <p>It reasons over symbols, the call graph, routes, models, and retrieved excerpts. Repository text is wrapped as untrusted content, and detected secrets are redacted before a request is sent.</p>
+          <strong>Keep analysis local</strong>
+          <p>Imported code is never executed. If you enable AI, Brody sends selected excerpts and graph facts after redacting detected secrets.</p>
         </li>
       </ul>
     </div>
@@ -132,20 +134,69 @@
         <div class="section-intro">
           <p class="kicker">Features</p>
           <h2>What you get from one analysis</h2>
-          <p>Every view below is a real Brody screen, generated from the same stored analysis. There is no separate “quality score.”</p>
         </div>
 
-        <article class="card" style="margin-bottom: 1.4rem">
-          <h3>Findings you can trace</h3>
-          <p>Each finding has an ID, severity, confidence, the exact lines, what happens, why it matters, the business impact, a fix, and, where possible, a patch that has been applied to the real file to prove it fits. Filter by severity, category, source, status, confidence, and functional area.</p>
-          <p>An AI fix prompt condenses the open issues, with their fixes, validated patches, and evidence, into one Markdown prompt for Claude Code, Cursor, Copilot, or ChatGPT.</p>
+        <article class="split" id="example">
+          <div class="copy">
+            <p class="kicker">Code review</p>
+            <h3>One formatter, three callers</h3>
+            <p>The formatter expects cents and divides by 100. Pick a caller to see how its input changes the finding. These examples come from the offline review above.</p>
+            <p>Brody can follow typed values, imports and re-exports across JavaScript and TypeScript files. When the evidence runs out, the finding records the question to ask next.</p>
+          </div>
+          <fieldset class="card callers">
+            <legend>Choose a caller</legend>
+            <div class="choices">
+              <label><input type="radio" name="caller" value="invoice" checked>Invoice</label>
+              <label><input type="radio" name="caller" value="receipt">Receipt</label>
+              <label><input type="radio" name="caller" value="estimate">Estimate</label>
+            </div>
+            <div aria-live="polite" aria-atomic="true">
+              <div class="invoice">
+                <code>display(total / 100)</code>
+                <strong>Double conversion</strong>
+                <p>The caller turns 12,500 cents into 125. The formatter divides again and displays <b>$1.25</b>. Pass <code>total</code> directly to display <b>$125.00</b>.</p>
+              </div>
+              <div class="receipt">
+                <code>display(payment)</code>
+                <strong>Correct conversion</strong>
+                <p>The caller passes 12,500 cents unchanged. The formatter divides once and displays <b>$125.00</b>. Keep this call as written.</p>
+              </div>
+              <div class="estimate">
+                <code>display(amount)</code>
+                <strong>Needs verification</strong>
+                <p>The upstream value has no declared unit. Ask whether it arrives in dollars or cents. Brody leaves the call unchanged.</p>
+              </div>
+            </div>
+          </fieldset>
+        </article>
+
+        <article class="card results">
+          <h3>What changed on date-fns and D3 Ease?</h3>
+          <p>In a live Anthropic review, the model flagged five possible errors. Brody previously verified none of them. By checking the code against numeric test examples, it verified <strong>all five</strong> and matched the examples on all five good versions. Three proposed edits restored the upstream source exactly. Two cases had no unique repair.</p>
+          <p>The comparison used focused excerpts with one historical bug and four deliberately introduced errors. A wider offline scan matched 175 examples across 23 functions.</p>
+          <p><a href="https://github.com/MoRohn/brody/blob/main/docs/validation/PUBLIC_REVIEW.md">Read the method and limitations</a> · <a href="https://github.com/MoRohn/brody/blob/main/docs/validation/public-review-results.json">Inspect the measurements</a></p>
+        </article>
+
+        <article class="split">
+          <div class="copy">
+            <p class="kicker">Security and privacy</p>
+            <h3>Plan a cryptographic migration</h3>
+            <p>A declared control alone cannot tell you which fields it protects. Brody shows where the code links a control to a specific field or operation.</p>
+            <p>For this archive, Brody separates data key protection, payload encryption and manifest signatures. The plan covers old readers, compatibility tests and rollback. Deployment and peer support still need confirmation.</p>
+          </div>
+          <figure class="frame">
+            <a href="media/migration.webp">
+              <img src="media/migration.webp" width="2880" height="1480" loading="lazy" alt="Enlarge the migration plan for an archive with a ten-year confidentiality period.">
+            </a>
+            <figcaption>Future migration advice stays separate from the current risk rating.</figcaption>
+          </figure>
         </article>
 
         <article class="split reverse">
           <div class="copy">
-            <h3>Defects proved, not guessed</h3>
-            <p>The functions that most need it — open AI claims first, then high complexity, dense arithmetic, and names that decide amounts, limits, state, or access — are modelled in Lean 4 and checked by Lean’s kernel.</p>
-            <p>Brody can prove a guarantee, prove a concrete counterexample (the input that breaks the code, ready to become a regression test), confirm an AI claim, or remove a false positive by proving the claimed failure cannot happen. Unchanged functions reuse their proofs.</p>
+            <h3>Explore a Lean 4 proof</h3>
+            <p>Brody prioritizes open AI claims and functions with complex arithmetic or decisions about amounts, limits and access.</p>
+            <p>Inspect the model, assumptions and checked property. A counterexample gives you a concrete input to turn into a regression test. Unchanged functions can reuse their proofs.</p>
           </div>
           <figure class="frame">
             <img src="media/proofs.webp" width="2880" height="2480" alt="Formal proofs: a function modelled in Lean 4, its modelling assumptions, the divergences the fidelity audit weighed, and guarantees proved with the axioms each rests on." loading="lazy">
@@ -250,7 +301,7 @@
             <span class="num">3</span>
             <div>
               <h3>Review in layers, and say which layer spoke</h3>
-              <p>Static checks come first: built-in rules, TypeScript syntax diagnostics, ESLint with a fixed embedded config, Python <code>ast</code>, Ruff in isolated mode, <code>gofmt -e</code>, plus structural and privacy checks. Six AI passes then run over retrieved excerpts: security; privacy; reliability and correctness; performance and data; architecture and API; testing and operations. Lean 4 follows, then a verifier that re-anchors quotes and rejects patches that do not apply.</p>
+              <p>Static checks come first: built-in rules, TypeScript syntax diagnostics, ESLint with a fixed embedded config, Python <code>ast</code>, Ruff in isolated mode, <code>gofmt -e</code>, plus structural and privacy checks. Six optional AI passes run over retrieved excerpts: security; privacy; reliability and correctness; performance and data; architecture and API; testing and operations. Lean 4 follows, then a verifier that re-anchors quotes and rejects patches that do not apply.</p>
             </div>
           </article>
           <article class="step">
@@ -287,8 +338,8 @@
       <div class="wrap">
         <div class="section-intro">
           <p class="kicker">Quick start</p>
-          <h2 id="start-title">Run it locally. It does not need a key to be useful.</h2>
-          <p>Node 24 is the version CI and the Docker image use (<code>.nvmrc</code>). AI keys are optional. Then upload <code>fixtures/sample-shop</code>, a small shop backend with deliberate flaws. Then open <a href="http://brody.localhost">http://brody.localhost</a> (Docker) or <a href="http://brody.localhost:3003">http://brody.localhost:3003</a> (<code>npm run dev</code>); it needs no setup.</p>
+          <h2 id="start-title">Run a review without an API key</h2>
+          <p>Clone <a href="https://github.com/MoRohn/brody">Brody</a> and run one of the commands below from its directory. CI and Docker use Node 24. Open <a href="http://brody.localhost">http://brody.localhost</a> for Docker or <a href="http://brody.localhost:3003">http://brody.localhost:3003</a> for local development. Upload <code>fixtures/sample-shop</code> to try a review on a small shop with deliberate flaws.</p>
         </div>
         <div class="qs-grid">
           <article class="card">
@@ -296,6 +347,7 @@
             <p>The image includes Ruff and a Lean 4 toolchain, runs as non-root with all capabilities dropped, and keeps SQLite in the <code>brody-data</code> volume.</p>
             <pre><code>cp .env.example .env
 docker compose up --build</code></pre>
+            <p>On macOS and Linux, <code>scripts/brody.sh up</code> can also start Docker and open the app for you.</p>
           </article>
           <article class="card">
             <h3>Local</h3>
@@ -347,7 +399,7 @@ npm run dev</code></pre>
         <div class="section-intro">
           <p class="kicker">Security model</p>
           <h2 id="security-title">Imported code is data. It is never executed.</h2>
-          <p>ZIPs are read in memory with entry, size, and compression-ratio limits. Paths that escape the archive are rejected, and symlinks are skipped. Analyzers only parse. Repository ESLint configs are ignored because they are JavaScript. <code>mypy</code> and <code>go vet</code> are not run, because they load plugins or resolve modules.</p>
+          <p>Brody stages browser uploads on disk and checks ZIP entry counts, sizes and compression ratios. Paths that escape the archive are rejected, and symlinks are skipped. Analyzers only parse. Repository ESLint configs are ignored because they are JavaScript. <code>mypy</code> and <code>go vet</code> are not run, because they load plugins or resolve modules.</p>
           <p>Lean source is written by a model that read untrusted code, so constructs that can execute code or fake a proof are refused before Lean runs. Lean itself gets no inherited environment, a private temporary directory, a memory cap, a heartbeat limit, and a hard kill.</p>
         </div>
         <div class="limits">

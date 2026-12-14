@@ -325,6 +325,25 @@ section { padding: clamp(2.4rem, 5vw, 4.2rem) 0; }
   .split.reverse .copy { order: 2; }
 }
 
+.callers { margin: 0; }
+.callers legend { color: var(--muted); font-weight: 700; padding-inline: 0.35rem; }
+.choices { display: flex; flex-wrap: wrap; gap: 0.4rem 1.25rem; }
+.choices label { display: flex; align-items: center; gap: 0.4rem; cursor: pointer; padding-block: 0.35rem; }
+.choices input { margin: 0; accent-color: var(--accent); width: 1rem; height: 1rem; }
+.callers div > code {
+  display: block;
+  background: var(--code);
+  padding: 0.85rem 1rem;
+  border-left: 3px solid var(--accent);
+  margin: 0.85rem 0;
+  overflow-wrap: anywhere;
+}
+.callers:has([value="invoice"]:checked) :is(.receipt, .estimate),
+.callers:has([value="receipt"]:checked) :is(.invoice, .estimate),
+.callers:has([value="estimate"]:checked) :is(.invoice, .receipt) { display: none; }
+.results { margin-bottom: 2.2rem; }
+.frame > a { display: block; cursor: zoom-in; }
+.frame > a:focus-visible { outline-offset: -4px; }
 .card-grid { grid-template-columns: repeat(3, 1fr); }
 .card p, .promise p { margin: 0.35rem 0 0; color: var(--fg-2); }
 .card p:last-child, .copy p:last-child { margin-bottom: 0; }

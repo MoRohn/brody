@@ -1,6 +1,6 @@
 # Review decisions on public repositories
 
-Measured on 14 December 2026, macOS arm64, Node 26.13.0. The baseline is [35057c5](https://github.com/MoRohn/brody/commit/35057c57729a318f97f25153dfd6c0e5f3eb4c39), the previous review implementation. The candidate is the local working tree. [Per-case measurements](public-review-results.json) include the revisions, example verdicts, model activity, supporting citation counts, timing and memory.
+Measured on 14 December 2026, macOS arm64, Node 26.13.0. The baseline is [35057c5](https://github.com/MoRohn/brody/commit/35057c57729a318f97f25153dfd6c0e5f3eb4c39), the previous review implementation. The candidate was committed as [d5fe856](https://github.com/MoRohn/brody/commit/d5fe8561384256f1e7c6dbf33ba39d6cc8cb95ab). [Per-case measurements](public-review-results.json) include the revisions, example verdicts, model activity, supporting citation counts, timing and memory.
 
 ## What changed
 
@@ -72,7 +72,7 @@ The full-tree probe is offline and covers only supported arithmetic examples. Ne
 
 These local primitive checks establish neither a production archive format nor managed KMS interoperability. No external provider deployment, legacy customer archive, remote peer, SLH-DSA implementation or FIPS validation was tested. See the [Node crypto API](https://nodejs.org/api/crypto.html) and [OpenSSL pkeyutl options](https://docs.openssl.org/3.5/man1/openssl-pkeyutl/).
 
-The fresh Manim installation previously failed its first import under a 20-second general probe. Installation now checks both imports and the version in one process with a two-minute limit within the existing installer allowance. Normal startup probes retain their 20-second limit. The real eSpeak NG 1.52.0 sentence-timing test ran from a temporary Homebrew bottle using `ESPEAK_BIN` and `ESPEAK_DATA_PATH`. No system-wide installation was made. The [Windows job for the starting revision](https://github.com/MoRohn/brody/actions/runs/49276285225/job/151607178943) passed the native speech timing test in 50.76 seconds. That provider and test file are unchanged. Windows has not run this working tree.
+The fresh Manim installation previously failed its first import under a 20-second general probe. Installation now checks both imports and the version in one process with a two-minute limit within the existing installer allowance. Normal startup probes retain their 20-second limit. The real eSpeak NG 1.52.0 sentence-timing test ran from a temporary Homebrew bottle using `ESPEAK_BIN` and `ESPEAK_DATA_PATH`. No system-wide installation was made. The [Windows job for the starting revision](https://github.com/MoRohn/brody/actions/runs/49276285225/job/151607178943) passed the native speech timing test in 50.76 seconds. That provider and test file are unchanged. The [candidate CI run](https://github.com/MoRohn/brody/actions/runs/49280754620) records the Windows, macOS and Linux results separately from the local measurements below.
 
 ## Validation on the local checkout
 
