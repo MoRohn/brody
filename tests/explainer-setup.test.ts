@@ -64,6 +64,7 @@ describe("the setup run", () => {
     const s = await runExplainerSetup("manual");
     expect(["ready", "installed", "installable", "needs-system-libraries", "failed"]).toContain(s.outcome);
     expect(s.log.join("\n")).toMatch(/FFmpeg/);
+    if (process.env.REQUIRE_KOKORO === "1") expect(s.log.join("\n")).toMatch(/Kokoro neural voice/);
     expect(JSON.parse(fs.readFileSync(memory, "utf8"))).toMatchObject({ outcome: s.outcome === "installed" ? "installed" : s.outcome, venv: explainerVenv() });
     const summary = await toolSummary();
     expect(summary.ffmpeg).toMatch(/^\d/);

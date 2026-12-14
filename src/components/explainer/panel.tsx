@@ -83,7 +83,13 @@ function ClearTextView({ projectId, explanation }: { projectId: string; explanat
   const src = (ids: string[]) => ids.map((id) => explanation.spec.sources.find((s) => s.id === id)).filter((s) => s?.path);
   return (
     <div className="prose-doc text-[15px]">
-      <p className="font-semibold">{c.summary}</p>
+      {explanation.sourceRunId.startsWith("system:") ? (
+        <div className="mb-4 border-b border-line pb-3">
+          <div className="h-label">{explanation.router.suggestedDuration} · {c.sections.length} chapters</div>
+          <p className="font-semibold">{explanation.spec.narrative.hook}</p>
+          <p className="text-sm text-muted">Read the chapters below, or choose Video to review voice and privacy settings before rendering.</p>
+        </div>
+      ) : <p className="font-semibold">{c.summary}</p>}
       {c.sections.map((s) => (
         <div key={s.id} className="mb-3">
           <div className="h-label mb-1 !text-[11px]">{s.title}</div>
@@ -91,7 +97,7 @@ function ClearTextView({ projectId, explanation }: { projectId: string; explanat
         </div>
       ))}
       {c.uncertainties.length > 0 && <div className="mt-2 text-[13px] text-muted"><strong>Not established by the sources:</strong> {c.uncertainties.join(" ")}</div>}
-      <p className="mt-2 font-sans text-xs text-muted">Written in controlled technical English from the same grounded claims as the diagram and the video. Unsupported claims are never shown.</p>
+      <p className="mt-2 font-sans text-xs text-muted">This explanation uses controlled technical English. Select a source to check the original lines behind the diagram and video.</p>
     </div>
   );
 }
@@ -119,13 +125,14 @@ function SourcesView({ projectId, explanation }: { projectId: string; explanatio
 // ---------------------------------------------------------------------------------------------------------------------
 // Video
 // ---------------------------------------------------------------------------------------------------------------------
-interface SettingsState { tools?: { ffmpegProblem?: string | null; setup: { state: string; message?: string } }; effective: { execution: string; privacy: string; ttsProvider: string }; voices: { id: string; label: string; local: boolean; wordTimings: boolean; available: boolean; reason: string | null }[]; renderers: { id: string; label: string; available: boolean; reason: string | null }[] }
+interface SettingsState { tools?: { ffmpegProblem?: string | null; setup: { state: string; message?: string } }; effective: { execution: string; privacy: string; ttsProvider: string; voice?: string }; voices: { id: string; label: string; local: boolean; wordTimings: boolean; available: boolean; reason: string | null }[]; renderers: { id: string; label: string; available: boolean; reason: string | null }[] }
 
 function CreateVideoForm({ explanation, onStarted, compact = false }: { explanation: ExplanationView; onStarted: (job: JobView) => void; compact?: boolean }) {
   const settings = useApi<SettingsState>("/api/explainer/settings");
   const [duration, setDuration] = useState<DurationMode>(explanation.router.suggestedDuration);
   const [execution, setExecution] = useState<string>("");
   const [voice, setVoice] = useState<string>("auto");
+  const [speaker, setSpeaker] = useState("");
   const [renderer, setRenderer] = useState<string>("auto");
   const [allowExternal, setAllowExternal] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -133,32 +140,48 @@ function CreateVideoForm({ explanation, onStarted, compact = false }: { explanat
   const s = settings.data;
   const exec = execution || s?.effective.execution || "local";
   const voices = (s?.voices ?? []).filter((v) => (exec === "local" ? v.local : exec === "cloud" ? !v.local : true));
+  const kokoro = voices.find(v => v.id === "kokoro");
+  const automatic = s?.effective.ttsProvider ?? "auto";
+  const usingKokoro = kokoro?.available && (voice === "kokoro" || (voice === "auto" && ["auto", "kokoro"].includes(automatic)));
   const cloudChosen = exec !== "local" && voices.some((v) => !v.local && v.available) && s?.effective.privacy !== "allow";
   const start = async () => {
     setBusy(true); setErr("");
     try {
-      const r = await api<{ job: JobView }>(`/api/explanations/${explanation.id}/video`, { method: "POST", body: JSON.stringify({ duration, execution: exec, ...(voice !== "auto" ? { ttsProvider: voice } : {}), renderer, ...(allowExternal ? { allowExternal: true } : {}) }) });
+      const r = await api<{ job: JobView }>(`/api/explanations/${explanation.id}/video`, { method: "POST", body: JSON.stringify({ duration, execution: exec, ...(voice !== "auto" ? { ttsProvider: voice } : {}), ...(usingKokoro && speaker ? { voice: speaker, ttsProvider: "kokoro" } : {}), renderer, ...(allowExternal ? { allowExternal: true } : {}) }) });
       onStarted(r.job);
     } catch (e) { setErr(errorText(e)); }
     setBusy(false);
   };
   return (
     <div className="space-y-3" data-testid="create-video">
-      {!compact && <p className="text-[13.5px]">Brody narrates this explanation, measures when every word is spoken, and cuts an animation to the voice. {explanation.router.videoValueScore >= 0.55 ? `Recommended here: ${explanation.router.reasons.slice(0, 3).join(", ")}.` : "Video is optional for this result; the explanation and diagram may be enough."}</p>}
+      {!compact && <p className="text-[13.5px]">Brody times the animation to measured words or sentences from your chosen voice. {explanation.router.videoValueScore >= 0.55 ? `Recommended here: ${explanation.router.reasons.slice(0, 3).join(", ")}.` : "Video is optional for this result; the explanation and diagram may be enough."}</p>}
       <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Length">
         {DURATIONS.map((d) => <button key={d.id} role="radio" aria-checked={duration === d.id} className={`btn !rounded-xl !py-1 text-left ${duration === d.id ? "btn-deep" : ""}`} onClick={() => setDuration(d.id)}><span><span className="block">{d.label}{d.id === explanation.router.suggestedDuration ? " (suggested)" : ""}</span><span className="block text-[11px] font-normal opacity-80">{d.hint}</span></span></button>)}
       </div>
       <div className="grid gap-2 text-[13px] sm:grid-cols-3">
         <label className="flex flex-col gap-0.5"><span className="h-label">Run</span>
-          <select className="input !py-1" value={exec} onChange={(e) => setExecution(e.target.value)} aria-label="Where it runs"><option value="local">Local only (private)</option><option value="hybrid">Hybrid (local first)</option><option value="cloud">Cloud voice</option></select>
+          <select className="input !py-1" value={exec} onChange={(e) => { setExecution(e.target.value); setVoice("auto"); setSpeaker(""); setAllowExternal(false); }} aria-label="Where it runs"><option value="local">Local only (private)</option><option value="hybrid">Hybrid (local first)</option><option value="cloud">Cloud voice</option></select>
         </label>
         <label className="flex flex-col gap-0.5"><span className="h-label">Voice</span>
-          <select className="input !py-1" value={voice} onChange={(e) => setVoice(e.target.value)} aria-label="Voice"><option value="auto">Best available</option>{voices.map((v) => <option key={v.id} value={v.id} disabled={!v.available}>{v.label}{!v.available ? " (unavailable)" : v.wordTimings ? "" : " (sentence timing)"}</option>)}</select>
+          <select className="input !py-1" value={voice} onChange={(e) => { setVoice(e.target.value); setSpeaker(""); }} aria-label="Voice"><option value="auto">{usingKokoro && voice === "auto" ? "Automatic · Kokoro" : "Automatic"}</option>{voices.map((v) => <option key={v.id} value={v.id} disabled={!v.available}>{v.label}{!v.available ? " (unavailable)" : v.wordTimings ? "" : " (sentence timing)"}</option>)}</select>
         </label>
         <label className="flex flex-col gap-0.5"><span className="h-label">Animation</span>
           <select className="input !py-1" value={renderer} onChange={(e) => setRenderer(e.target.value)} aria-label="Renderer"><option value="auto">Automatic per scene</option>{(s?.renderers ?? []).map((r) => <option key={r.id} value={r.id} disabled={!r.available}>{r.label}{r.available ? "" : " (not installed)"}</option>)}</select>
         </label>
       </div>
+      {usingKokoro && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-panel2 p-3 text-[13px]">
+          <label className="flex items-center gap-2 font-semibold">Kokoro narrator
+            <select className="input !w-auto !py-1 font-normal" value={speaker} onChange={e => setSpeaker(e.target.value)}>
+              <option value="">Default · {automatic === "kokoro" && s?.effective.voice ? s.effective.voice : "Heart (US)"}</option>
+              <option value="af_heart">Heart (US)</option><option value="am_michael">Michael (US)</option>
+              <option value="bf_emma">Emma (UK)</option><option value="bm_george">George (UK)</option>
+            </select>
+          </label>
+          <span className="text-muted">Neural speech on this device · measured sentence timing</span>
+        </div>
+      )}
+      {kokoro && !kokoro.available && <p className="text-xs text-muted">Kokoro is unavailable. {kokoro.reason}</p>}
       {s?.tools?.ffmpegProblem && <p role="status" className="text-xs" style={{ color: "var(--crit)" }}>Videos cannot be made yet: {s.tools.ffmpegProblem}</p>}
       {s && !voices.some((v) => v.available) && <p role="status" className="text-xs text-muted" data-testid="no-voice">{exec === "local" ? "No voice is available on this machine" : "No voice is available for this mode"}: {exec === "local" ? (s.voices.find((v) => v.local && v.reason && !/only available on/.test(v.reason))?.reason ?? "install one (the Explainers page lists the options)") : "configure a cloud voice key, or choose Local"}. The explanation, diagram and interactive view work without one.</p>}
       {s?.tools && (s.tools.setup.state === "checking" || s.tools.setup.state === "installing") && <p className="text-xs text-muted"><span className="spinner mr-1.5 text-[var(--accent)]" />{s.tools.setup.message}. Videos started now use the HTML renderer for every scene.</p>}

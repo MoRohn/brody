@@ -288,8 +288,11 @@ async function runVideoJob(jobId: string, ledger: UsageLedger): Promise<void> {
     const privacy = decideExternal(cls.sensitivity, effectiveRouting().privacy, st.params.allowExternal, privateToken);
     const route = await routeTts({ execution: st.params.execution, requested: st.params.ttsProvider, privacy });
     for (const sk of route.skipped) t.note(`Voice ${sk.id} not used: ${sk.why.replace(/\.+$/, "")}.`);
-    if (!route.candidates.length) throw new AppError("no_tts", `No voice can narrate this explanation (${route.execution} execution). ${route.skipped.map((s) => `${s.id}: ${s.why}`).join("; ")}`, 503, "Install a local voice (macOS speech is built in on a Mac; set PIPER_MODEL for Piper), or allow a configured cloud voice in the explainer settings.");
-    const tts = await synthesizeAll(t, st, ex.id, route.candidates, st.params.voice);
+    if (!route.candidates.length) throw new AppError("no_tts", `No voice can narrate this explanation (${route.execution} execution). ${route.skipped.map((s) => `${s.id}: ${s.why}`).join("; ")}`, 503, "Run npm run kokoro:setup, or select an available voice in the explainer settings.");
+    const preference = effectiveRouting();
+    const requested = st.params.ttsProvider && st.params.ttsProvider !== "auto" ? st.params.ttsProvider : preference.ttsProvider;
+    const selectedVoice = requested === "auto" || requested === route.candidates[0].id ? st.params.voice || preference.voice : undefined;
+    const tts = await synthesizeAll(t, st, ex.id, route.candidates, selectedVoice);
     st.audio = tts.audio; st.provider = tts.provider;
     t.done(stage, `${st.audio.length} sections spoken by ${tts.provider.label}${tts.reused ? ` (${tts.reused} reused)` : ""}; ${(st.audio.reduce((a, x) => a + x.speechMs, 0) / 1000).toFixed(1)} s of speech measured`, tts.reused === st.audio.length, { costUsd: st.ttsCostUsd, detail: `${st.ttsChars} characters` });
 
@@ -302,7 +305,7 @@ async function runVideoJob(jobId: string, ledger: UsageLedger): Promise<void> {
       t.note(`Measured narration is ${(measured / 1000).toFixed(1)} s, outside the ${st.params.duration} window (${st.plan.target.minMs / 1000}–${st.plan.target.maxMs / 1000} s); revising ${fit.changed.join(", ")}.`);
       st.plan = fit.plan;
       fs.writeFileSync(planFile, JSON.stringify(st.plan, null, 1));
-      const again = await synthesizeAll(t, st, ex.id, [tts.provider], st.params.voice);
+      const again = await synthesizeAll(t, st, ex.id, [tts.provider], st.audio[0]?.voice);
       st.audio = again.audio;
     }
     finalizeTimeline(st);
@@ -477,7 +480,7 @@ async function synthesizeAll(t: Tracker, st: RunState, explanationId: string, ca
         t.check();
         const tokens = tokenize(sec.narration);
         const spoken = spokenText(tokens);
-        const v = voice || provider.defaultVoice;
+        const v = (provider === candidates[0] && voice) || provider.defaultVoice;
         const pause = sec.holdMs !== undefined ? cfg.sectionPauseMs + sec.holdMs : cfg.sectionPauseMs;
         const key = sha256(JSON.stringify({ v: TTS_CACHE_VERSION, spoken, display: tokens.map((x) => x.display), provider: provider.id, voice: v, pause, fps: CANVAS.fps })).slice(0, 32);
         const dir = stageDir(explanationId, "tts", key);

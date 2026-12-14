@@ -25,6 +25,7 @@ export interface Sev { critical: number; high: number; medium: number; low: numb
 export interface DeckContent {
   version: 4;
   generatedAt: number;
+  decision?: { verified: number; pending: number; leadVerified: boolean; source?: string; check: string };
   origin: "deterministic" | "ai";
   project: { name: string; source?: string; branch?: string; commit?: string };
   headline: string;
@@ -287,14 +288,22 @@ export function buildDeckContent(projectId: string): DeckContent {
   const onTrack = scorecard.filter((d) => d.status === "good").length;
   const missing = readiness.filter((r) => !r.ok).map((r) => r.label);
   const firstAction = capped.find((a) => a.priority === "Now") ?? capped[0];
+  const lead = ranked[0]?.top;
+  const actionable = live.filter(f => sevIdx(f) < 4);
+  const verified = actionable.filter(f => f.verification === "verified").length;
+  const check = !lead ? "Review the next change against the same criteria."
+    : lead.verification !== "verified" ? `Verify ${lead.code} in the affected environment before committing to a fix.`
+    : lead.category === "Testing" ? "Run the relevant tests and record which failure they now detect."
+    : lead.category === "Security" || lead.category === "Privacy" ? "Check that the control protects the affected operation and record the result."
+    : "Reproduce the issue, apply the change and repeat the same check.";
   const overview: DeckContent["overview"] = {
     business: [
       { value: areaTotal, label: "Capabilities it delivers", detail: capabilities.length ? `Led by ${nameList(capabilities.slice(0, 3).map((a) => a.name))}.` : "No distinct capabilities were identified." },
       integrations.length
         ? { value: String(integrations.length), label: integrations.length === 1 ? "Outside service it relies on" : "Outside services it relies on", detail: `${nameList(integrations.slice(0, 3).map((i) => i.name))}. If ${integrations[0].name} is unavailable: ${integrations[0].ifDown.replace(/\.$/, "").replace(/^(\w)/, (m) => m.toLowerCase())}.` }
-        : { value: "0", label: "Outside services it relies on", detail: "It runs on its own, so a partner outage cannot stop it." },
+        : { value: "0", label: "Outside services it relies on", detail: "No outside service was identified in the reviewed files. Confirm deployment dependencies separately." },
       seriousCount
-        ? { value: String(seriousCount), label: seriousCount === 1 ? "Serious issue to resolve" : "Serious issues to resolve", detail: topIssue ? `Biggest: ${topIssue.issue.charAt(0).toLowerCase()}${topIssue.issue.slice(1)}. ${topIssue.exposure}` : `${total.critical} critical and ${total.high} high.`, status: total.critical ? "act" : "watch" }
+        ? { value: String(seriousCount), label: seriousCount === 1 ? "Serious finding to review" : "Serious findings to review", detail: topIssue ? `Biggest: ${topIssue.issue.charAt(0).toLowerCase()}${topIssue.issue.slice(1)}. ${topIssue.exposure}` : `${total.critical} critical and ${total.high} high.`, status: total.critical ? "act" : "watch" }
         : { value: "0", label: "Serious issues", detail: live.length ? `${plural(live.length, "smaller finding")} to tidy up over time.` : "Nothing serious was found.", status: "good" },
     ],
     engineering: [
@@ -302,11 +311,13 @@ export function buildDeckContent(projectId: string): DeckContent {
       { value: `${onTrack} of ${scorecard.length}`, label: "Health checks on track", detail: worst.length ? `Needs attention: ${nameList(worst.map((d) => d.name.toLowerCase()))}.${watching.length ? ` To watch: ${nameList(watching.map((d) => d.name.toLowerCase()))}.` : ""}` : watching.length ? `To watch: ${nameList(watching.map((d) => d.name.toLowerCase()))}.` : "No area needs attention.", status: worst.length ? "act" : watching.length ? "watch" : "good" },
       { value: `${readiness.length - missing.length} of ${readiness.length}`, label: "Delivery basics in place", detail: missing.length ? `Not yet in place: ${missing.slice(0, 2).map((m) => m.charAt(0).toLowerCase() + m.slice(1)).join("; ")}${missing.length > 2 ? `; ${missing.length - 2} more` : ""}.` : `${plural(arch.tests.files.length, "automated test file")}, and the checks that keep releases safe are in place.`, status: missing.length > 2 ? "act" : missing.length ? "watch" : "good" },
     ],
-    firstMove: firstAction ? `${firstAction.action}.` : "Nothing is urgent; keep the current routine and revisit after the next major change.",
+    firstMove: firstAction && lead?.verification === "verified" ? `${firstAction.action}.` : check,
   };
 
   return {
     version: 4,
+    decision: { verified, pending: actionable.length - verified, leadVerified: lead?.verification === "verified",
+      source: lead?.filePath && lead.startLine ? `${lead.filePath}:${lead.startLine}` : undefined, check },
     generatedAt: Date.now(),
     origin: brief.origin,
     project: { name: project.name, source: project.sourceUrl ?? undefined, branch: project.branch ?? undefined, commit: project.commit ? project.commit.slice(0, 10) : undefined },
@@ -343,7 +354,7 @@ export function ensureDeckContent(projectId: string): DeckContent {
   const db = getDb();
   const p = db.select().from(schema.projects).where(eq(schema.projects.id, projectId)).get();
   const stored = (p?.analysis as { deck?: DeckContent } | null)?.deck;
-  if (stored?.version === 4) return stored;
+  if (stored?.version === 4 && stored.decision) return stored;
   const deck = buildDeckContent(projectId);
   saveDeckContent(projectId, deck);
   return deck;

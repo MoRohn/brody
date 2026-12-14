@@ -131,6 +131,14 @@ describe("beats: semantic events on measured time", () => {
     expect(beats).toHaveLength(2);
     expect(warnings.map((w) => w.detail).join(" ")).toMatch(/same word/);
   });
+  it("merges repeated cues after rounding a fractional section offset", () => {
+    const text = "Opening. One two three. Four five six.";
+    const audio = audioFor("s1", text, 7633 + 1 / 3, "sentence");
+    audio.words[1].startMs += 0.25;
+    const { beats } = extractBeats([plan(text, ["Opening", "One two", "three", "Four five"])], [audio]);
+    expect(beats).toHaveLength(3);
+    expect(beats.every(b => b.endMs > b.startMs)).toBe(true);
+  });
   it("anchors beats to sentence starts when timing is sentence-level only", () => {
     const text = "One two three. Four five six.";
     const { beats } = extractBeats([plan(text, ["three", "five six"])], [audioFor("s1", text, 0, "sentence")]);

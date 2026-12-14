@@ -23,6 +23,18 @@ The principle that makes the video work is from [explainer-video](https://github
 
 ## Using it
 
+Open **Explainers** after analysis. Select a depth and **Preview explainer**. The preview uses the saved analysis and creates a separate story for each tier. It needs no Ask run, AI key or voice installation. Check the citations or switch to **Video** to start a render explicitly.
+
+| Tier | Target video length | What to look for when the evidence is available |
+| --- | --- | --- |
+| Quick brief (`quick`) | 30–60 seconds | Purpose, a worked example or short trace, and a check |
+| Guided tour (`standard`, default in the project form) | 1–3 minutes | Responsibilities, handoffs, data and outside services |
+| Deep dive (`deep`) | 3–10 minutes | Entry point, additional examples, test coverage and deployment clues |
+
+These are targets. A small library can run shorter. A test example describes the checked inputs only. A list of entry points alone cannot establish call order. With an AI provider enabled, the project video can use it for guiding questions. Brody supplies the factual walkthrough from cited statements and keeps the status of open findings intact. Model requests may incur charges and are separate from speech synthesis.
+
+Other starting points are still available.
+
 * **Ask Repository**: every answer has **Explain ▾**, with *Clear explanation*, *Diagram*, *Interactive* and *Video*.
 * **System Explanation**: the same control on the whole system, every functional area, folder and file.
 * **Explainers** (project navigation): every explanation of the project, and **Voice & privacy** settings.
@@ -83,10 +95,24 @@ Each sentence has a **display** form (captions, transcript) and a **spoken** for
 spoken "nvidia dot com slash G P U", `requestCancel()` "request cancel", `80GB` "80 gigabytes", `v1.2.3` "version 1 point
 2 point 3", URLs by host and path, operators by name. Each display token remembers the spoken words it became.
 
+## Kokoro neural speech
+
+Use `uv` or Python 3.10–3.13 with virtual environments. The one-time installer creates a private environment for [Kokoro ONNX](https://github.com/thewh1teagle/kokoro-onnx), downloads the [model and voice bank](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0) (about 354 MB), checks their SHA-256 digests and synthesizes a short phrase. The model stays outside the repository. Opening the app does not download it.
+
+```sh
+npm run kokoro:setup
+npm run kokoro:setup -- --check
+```
+
+The second command verifies the files and speech without installing anything. For a custom location, set `BRODY_KOKORO_DIR` to the same absolute directory in the installer shell and the Brody process. Set `KOKORO_PYTHON` in the shell to choose the installer’s Python executable. Video also requires FFmpeg.
+
+Automatic local voice selection prefers **Kokoro** when installed. Under **Video → Kokoro narrator**, select Heart (default), Michael, Emma or George. Explicit voice and execution settings still apply. Use **Voice & privacy** to check availability and routing. Kokoro runs on the CPU with no speech service or key. Other eligible voices can take over if synthesis fails. Check the finished video's manifest for the actual provider and voice.
+
 ## Voices and timing (`tts/`, `timing.ts`, `beats.ts`)
 
 | Provider | Runs | Timing |
 | --- | --- | --- |
+| Kokoro (`kokoro`) | on device, no key | Measured by counting 24 kHz samples per sentence. Word times inside the sentence are estimated. |
 | macOS on-device (`macos`) | local, no key | **measured** by the speech engine: samples written before each word callback (verified against the audio's silences: within ~20 ms) |
 | Windows speech (`windows`) | local, no key | **measured** the same way: SAPI (`System.Speech`, driven through PowerShell with the text in a file) raises `SpeakProgress` with each word's position in the audio it has written |
 | Piper (`piper`) | local | **sentence-level, measured**: each sentence synthesised alone and its samples counted; words inside a sentence are interpolated and flagged; beats snap to sentence starts |
@@ -180,7 +206,8 @@ re-rendered once with the HTML renderer. A job is READY only if nothing fails.
 
 | Method | Path | |
 | --- | --- | --- |
-| POST | `/api/explanations` | `{projectId, source, audience?, intent?, reuse?}` compile a result (source: `{kind:"question",id}`, `{kind:"file",path}`, `{kind:"area",id}`, `{kind:"module",path}`, `{kind:"finding",code}`, `{kind:"system"}`) |
+| POST | `/api/explanations` | `{projectId, source, tier?, audience?, intent?, reuse?}` compile a result (source: `{kind:"question",id}`, `{kind:"file",path}`, `{kind:"area",id}`, `{kind:"module",path}`, `{kind:"finding",code}`, `{kind:"system"}`) |
+| POST | `/api/explanations` | Project preview example `{"projectId":"…","source":{"kind":"system"},"tier":"standard"}`. Omit `tier` for the original system view. |
 | GET | `/api/explanations?projectId=` | list |
 | GET / PATCH | `/api/explanations/:id` | spec, recommendation, clear text, diagram, jobs / `{audience}` |
 | POST | `/api/explanations/:id/video` | `{duration?, audience?, style?, renderer?, execution?, ttsProvider?, voice?, allowExternal?, motion?}` |
@@ -248,7 +275,7 @@ engine is not installed; CI runs them on macOS, Windows and Linux.
 
 ## Known limitations
 
-* The macOS and Windows voices are the keyless voices with measured word timing; Piper and eSpeak NG give
+* The macOS and Windows voices are the keyless voices with measured word timing; Kokoro, Piper and eSpeak NG give
   sentence-level timing only. Cloud
   voices need keys and, for repository content, permission.
 * There is no visual-critic model: Brody's AI interface is text-only, so visual quality is checked by measurement

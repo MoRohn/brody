@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { encodeWav, parseWav } from "@/lib/explainer/audio";
+import { KokoroProvider } from "@/lib/explainer/tts/kokoro";
 import { EspeakProvider } from "@/lib/explainer/tts/espeak";
 import { wordsFromMarks } from "@/lib/explainer/tts/macos";
 import { SAPI_SCRIPT, WindowsSpeechProvider } from "@/lib/explainer/tts/windows";
@@ -31,9 +32,9 @@ describe("word marks from a speech engine", () => {
   });
 });
 
-describe("routing prefers word-timed local voices, then sentence-timed ones", () => {
-  it("orders macOS and Windows before Piper before eSpeak NG", () => {
-    expect(allTtsProviders().map((p) => p.id).slice(0, 4)).toEqual(["macos", "windows", "piper", "espeak"]);
+describe("routing prefers Kokoro with system voices available as fallbacks", () => {
+  it("orders Kokoro before the operating system voices, Piper and eSpeak NG", () => {
+    expect(allTtsProviders().map((p) => p.id).slice(0, 5)).toEqual(["kokoro", "macos", "windows", "piper", "espeak"]);
   });
   it("routes to eSpeak NG when it is the only local voice", async () => {
     const espeak = new EspeakProvider();
@@ -44,6 +45,39 @@ describe("routing prefers word-timed local voices, then sentence-timed ones", ()
       expect(r.candidates.map((p) => p.id)).toEqual(["espeak"]);
     } finally { setTtsProviders(undefined); }
   });
+});
+
+describe("Kokoro neural narration", () => {
+  it("prefers installed Kokoro, respects a requested system voice and stays out of cloud-only mode", async () => {
+    const neural = new KokoroProvider();
+    const system = new EspeakProvider();
+    system.capabilities.supportsWordTimings = true;
+    for (const provider of [neural, system]) provider.unavailableReason = async () => null;
+    setTtsProviders([system, neural]);
+    const privacy = { sensitivity: "confidential" as const, reasons: [], externalAllowed: false };
+    try {
+      expect((await routeTts({ execution: "local", privacy })).candidates[0]).toBe(neural);
+      expect((await routeTts({ execution: "local", requested: "espeak", privacy })).candidates[0]).toBe(system);
+      expect((await routeTts({ execution: "cloud", privacy })).candidates).toEqual([]);
+    } finally { setTtsProviders(undefined); }
+  });
+
+  it("rejects an invalid voice before launching the model", async () => {
+    await expect(new KokoroProvider().synthesize({ text: "Hello", workDir: dir, voice: "../bad" })).rejects.toThrow(/Kokoro voice/);
+  });
+
+  it("measures real Kokoro sentence boundaries without reporting word marks", async ctx => {
+    const provider = new KokoroProvider();
+    const reason = await provider.unavailableReason();
+    if (reason && !process.env.REQUIRE_KOKORO) ctx.skip();
+    expect(reason).toBeNull();
+    const result = await provider.synthesize({ text: "Follow the request. Check its result.", voice: "af_heart", workDir: path.join(dir, "kokoro") });
+    expect(result.timing).toEqual({ source: "segment-measured", granularity: "sentence" });
+    expect(result.words).toHaveLength(6);
+    expect(result.words[3].startMs - result.words[2].endMs).toBeGreaterThan(180);
+    expect(result.durationMs).toBeGreaterThan(1000);
+    expect(parseWav(fs.readFileSync(result.audioPath)).data.length).toBeGreaterThan(96000);
+  }, 120_000);
 });
 
 describe("eSpeak NG (Linux)", () => {

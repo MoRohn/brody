@@ -25,6 +25,7 @@
     "convert": "tsx scripts/convert.mts",
     "brody": "bash scripts/brody.sh",
     "explainer:mcp": "tsx scripts/explainer-mcp.mts",
+    "kokoro:setup": "node tools/setup-kokoro.mjs",
     "explainer:setup": "node tools/setup-explainer.mjs"
   },
   "dependencies": {

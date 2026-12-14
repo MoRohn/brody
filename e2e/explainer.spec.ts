@@ -80,3 +80,31 @@ test("Explain ▾ turns an answer into a validated video, an interactive explain
   await expect(page.getByTestId("explainer-card")).toHaveCount(1);
   await expect(page.getByTestId("explainer-card").getByText("video ready")).toBeVisible();
 });
+
+test("a project preview works without an Ask request or a video job", async ({ page }) => {
+  const writes: string[] = [];
+  page.on("request", r => { if (r.method() === "POST") writes.push(new URL(r.url()).pathname); });
+  await page.goto(`${base}/explainers`);
+  const tiers = page.getByRole("radio");
+  await expect(tiers).toHaveCount(3);
+  await expect(tiers.nth(1)).toBeChecked();
+  for (const [i, tier] of ["quick", "standard", "deep"].entries()) {
+    await tiers.nth(i).check();
+    await page.getByTestId("create-project-explainer").click();
+    const panel = page.getByTestId("explainer-panel");
+    await expect(panel.getByText(new RegExp(tier + " · [0-9]+ chapters", "i"))).toBeVisible();
+    await expect(panel.getByTestId("explainer-tab-text")).toHaveAttribute("aria-selected", "true");
+    await panel.getByTestId("explainer-tab-sources").click();
+    await expect(panel.getByTestId("explainer-sources").locator("li").first()).toBeVisible();
+    await panel.getByTestId("explainer-tab-video").click();
+    await expect(panel.getByRole("radio", { checked: true })).toContainText(new RegExp(tier, "i"));
+    await panel.getByLabel("Close explanation").click();
+    await expect(tiers).toHaveCount(3);
+  }
+  expect(writes).toEqual(Array(3).fill("/api/explanations"));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByTestId("create-project-explainer")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const scan = await new AxeBuilder({ page }).include("fieldset").analyze();
+  expect(scan.violations.filter(v => v.impact === "critical" || v.impact === "serious")).toEqual([]);
+});

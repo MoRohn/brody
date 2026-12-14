@@ -14,7 +14,7 @@ import { CANVAS, CONTENT, GRID, LINE_HEIGHT, MOTION, SHAPE, TYPE } from "./desig
 import { textWidth, wrapText } from "./measure";
 import type { Box, Concept, ExplanationArtifactSpec, NarrationPlan, NarrationSection, NarrativeBeat, ObjectState, RendererId, SceneSpec, SectionAudio, SourceOverlay, TimedAction, VisualLayout, VisualObject, VisualScenePlan, VisualStyle } from "./types";
 
-export const SCENE_PLANNER_VERSION = 4;
+export const SCENE_PLANNER_VERSION = 5;
 const lh = (size: number) => Math.round(size * LINE_HEIGHT);
 /** On-screen text never shows Markdown: backticks, emphasis markers and link syntax are removed. */
 export const plain = (t: string) => t.replace(/`([^`]*)`/g, "$1").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/(^|\s)[*_]([^*_]+)[*_](?=\s|[.,;:!?]|$)/g, "$1$2").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/\s+/g, " ").trim();
@@ -456,7 +456,7 @@ function buildScene(input: PlanScenesInput & { fps: number }, sec: NarrationSect
   } else if (layout === "metric" && (spec.metrics ?? []).length) {
     metricScene(b, spec, sec, beats, local, beatMs);
   } else if (layout === "code" && (spec.codeReferences ?? []).length) {
-    codeScene(b, spec, beats, local, beatMs);
+    codeScene(b, spec, sec, beats, local, beatMs);
   } else {
     if (!["statement"].includes(layout)) layout = "statement";
     if (sec.role === "body" && beats.length > 1) {
@@ -465,8 +465,13 @@ function buildScene(input: PlanScenesInput & { fps: number }, sec: NarrationSect
       beats.forEach((x, i) => {
         const id = `statement:${i}`;
         for (const o of statementObjects(headline(x.cueText.length > 30 ? x.cueText : sentenceAt(sec.narration, x.cueText)), false, id)) b.add(o);
-        if (i > 0) b.hide([`statement:${i - 1}`], local(x.startMs), x.id, beatMs(x));
-        b.appear([id], local(x.startMs) + (i > 0 ? 200 : 0), x.id, beatMs(x));
+        if (i === 0) b.appear([id], 0, x.id, beatMs(x));
+        else {
+          // Headlines occupy the same space. Cut on the cue, with no blank or overprinted frame.
+          const cut = { beatId: x.id, startMs: local(x.startMs), durationMs: 1 };
+          b.act({ ...cut, kind: "disappear", target: `statement:${i - 1}` });
+          b.act({ ...cut, kind: "appear", target: id });
+        }
       });
     } else {
       const text = sec.role === "hook" ? (spec.narrative.hook || spec.title) : firstSentence(sec.narration);
@@ -797,8 +802,10 @@ function metricScene(b: SceneBuilder, spec: ExplanationArtifactSpec, sec: Narrat
   });
 }
 
-function codeScene(b: SceneBuilder, spec: ExplanationArtifactSpec, beats: NarrativeBeat[], local: (t: number) => number, beatMs: (x: NarrativeBeat) => number) {
-  const ref = spec.codeReferences![0];
+function codeScene(b: SceneBuilder, spec: ExplanationArtifactSpec, sec: NarrationSection, beats: NarrativeBeat[], local: (t: number) => number, beatMs: (x: NarrativeBeat) => number) {
+  const ref = spec.codeReferences!.find(r => r.claimIds.some(id => sec.claimIds.includes(id))) ?? spec.codeReferences![0];
+  const example = spec.examples.find(e => e.claimIds.some(id => sec.claimIds.includes(id)));
+  const pair = example?.description.match(/^The test expects (?<value>-?[\d.]+) from (?<call>[\w$]+\(-?[\d.]+\))\.$/)?.groups;
   const maxChars = Math.floor((CONTENT.w - 90) / textWidth("M", TYPE.code, { mono: true }));
   const raw = ref.code.split("\n").slice(0, 14).map((l) => l.replace(/\t/g, "  "));
   // Prose (Markdown, text) wraps; code is cut, because a wrapped code line reads as two statements.
@@ -810,11 +817,39 @@ function codeScene(b: SceneBuilder, spec: ExplanationArtifactSpec, beats: Narrat
     else lines.push(...wrapText(l, CONTENT.w - 90, TYPE.code, { mono: true }).lines.map((x, i) => (i ? `  ${x}` : x)));
     if (lines.length >= 16) break;
   }
-  lines.splice(16);
+  const showExample = pair && textWidth(pair.call, 34, { bold: true }) <= 610 && textWidth(pair.value, 42, { bold: true }) <= 335;
+  lines.splice(showExample ? 7 : 16);
   const h = lines.length * lh(TYPE.code) + 28;
   b.add({ id: "code", kind: "code", box: { x: CONTENT.x, y: CONTENT.y + 36, w: CONTENT.w, h }, lines, sub: [`${ref.path}:${ref.startLine}-${ref.startLine + lines.length - 1}`], fontSize: TYPE.code, mono: true, firstLine: ref.startLine, refs: [ref.id], z: 2, initial: { visible: false } });
   const first = beats[0];
   b.appear(["code"], first ? local(first.startMs) : 0, first?.id ?? "start", first ? beatMs(first) : 1200);
+  if (showExample && pair && example) {
+    // Reveal the input, then the test expectation, leaving the implementation in view above them.
+    const y = CONTENT.y + CONTENT.h - 110;
+    const beat = beats[1] ?? first;
+    const at = first ? local(first.startMs) : 0;
+    const reveal = beat && beat !== first ? local(beat.startMs) : at + 700;
+    const refs = [ref.id, example.id];
+    const sourceIds = spec.claims.find(c => c.id === example.claimIds[0])?.sourceIds;
+    const witness = spec.sources.find(s => s.id === sourceIds?.[1]);
+    const assertion = witness?.snippet?.trim().split("\n")[0];
+    if (witness && assertion && textWidth(assertion, 17, { mono: true }) <= CONTENT.w - 90) {
+      b.add({ id: "assertion", kind: "code", box: { x: CONTENT.x, y: y - 80, w: CONTENT.w, h: 54 },
+        lines: [assertion], sub: [witness.label], fontSize: 17, mono: true, firstLine: witness.startLine,
+        refs, z: 2, initial: { visible: false } });
+      b.appear(["assertion"], at + 150, first?.id ?? "start", 800);
+    }
+    const add = (id: string, x: number, label: string, value: string, w: number, size: number) => {
+      b.add({ id: id + "-label", kind: "callout", box: { x, y, w, h: 28 }, lines: [label], fontSize: 18, refs, z: 2, initial: { visible: false } });
+      b.add({ id, kind: "metric", box: { x, y: y + 32, w, h: 70 }, lines: [value], bold: true, fontSize: size, refs, z: 3, initial: { visible: false } });
+    };
+    add("input", CONTENT.x, "Example call", pair.call, 615, 34);
+    add("expected", CONTENT.x + 790, "Expected by the test", pair.value, 350, 42);
+    b.add({ id: "yields", kind: "connector", box: { x: 0, y: 0, w: 0, h: 0 }, points: [{ x: CONTENT.x + 630, y: y + 55 }, { x: CONTENT.x + 750, y: y + 55 }], lines: [], fontSize: 0, refs, z: 1, initial: { visible: false } });
+    b.appear(["input-label", "input"], at + 200, first?.id ?? "start", 800);
+    b.draw(["yields"], reveal, beat?.id ?? "start", 700);
+    b.appear(["expected-label", "expected"], reveal + 180, beat?.id ?? "start", 800);
+  }
   const hl = ref.highlight ?? [ref.startLine, Math.min(ref.startLine + 2, ref.startLine + lines.length - 1)];
   const beat = beats[1] ?? first;
   if (beat) b.act({ beatId: beat.id, kind: "lines", target: "code", startMs: local(beat.startMs) + (beat === first ? 500 : 0), durationMs: clampMotion(MOTION.lines, beatMs(beat)), range: hl });

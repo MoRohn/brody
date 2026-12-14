@@ -4,6 +4,10 @@ on:
     branches: [main]
   pull_request:
 
+env:
+  REQUIRE_KOKORO: "1"
+  KOKORO_PYTHON: python
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -16,7 +20,12 @@ jobs:
       # Before npm ci, so a lock file written by a different npm fails with the fix instead of a bare npm error.
       - name: Lock file matches the npm bundled with Node 24
         run: node scripts/lockfile.mjs check
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
       - run: pip install ruff
+      - name: Set up Kokoro and check neural speech
+        run: npm run kokoro:setup
       # Explainer videos need FFmpeg (H.264 and AAC); eSpeak NG is the keyless Linux voice the tests exercise.
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg espeak-ng
       - name: Lean 4 (formal verification tests run against the real checker)
@@ -49,7 +58,12 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
       - run: pip install ruff
+      - name: Set up Kokoro and check neural speech
+        run: npm run kokoro:setup
       - name: FFmpeg (macOS)
         if: runner.os == 'macOS'
         run: brew install ffmpeg

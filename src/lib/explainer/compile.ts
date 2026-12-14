@@ -14,11 +14,14 @@ import { getDb, schema, projectRows } from "../db/client";
 import { getAIProvider, SAFETY_PREAMBLE, tryAnalyze, untrusted, UsageMeter } from "../ai";
 import type { Answer } from "../ask";
 import type { AreaDoc, DocReport, FileDoc, ModuleDoc, Statement } from "../docs/types";
+import { redactSecrets } from "../ingest/secrets";
 import { getFileContents } from "../ingest/store";
 import { AppError } from "../util/errors";
 import { sha256 } from "../util/ids";
 import { sliceLines } from "../util/text";
 import { buildCorpus, isGrounded } from "./grounding";
+import { projectStory, type Chapter } from "./project-story";
+import type { DurationMode } from "./types";
 import { splitSentences } from "./speech";
 import type { AudienceLevel, Claim, Comparison, Concept, ConceptGlyph, Evidence, ExplanationArtifactSpec, MetricFact, NarrativeSection, Process, Relationship, RelationshipKind, SourceReference, VisualLayout, VisualizationHint } from "./types";
 
@@ -59,7 +62,8 @@ export interface GroundedResult {
   title: string;
   question?: string;
   prose: string;
-  statements: { text: string; evidence: string[] }[];
+  chapters?: Chapter[];
+  statements: { text: string; evidence: string[]; step?: string }[];
   citations: { path: string; startLine: number; endLine: number; note?: string }[];
   confidence: "high" | "medium" | "low";
   insufficient: boolean;
@@ -73,7 +77,7 @@ const parseCite = (c: string) => { const m = c.match(/^(.*?):(\d+)(?:-(\d+))?$/)
 const fromStatements = (xs: (Statement | undefined)[]) => xs.filter((x): x is Statement => !!x && !!x.text).map((s) => ({ text: s.text, evidence: s.evidence }));
 
 /** Load the stored, already-verified result an explanation is built from. */
-export function loadGroundedResult(projectId: string, source: ExplanationSource): GroundedResult {
+export function loadGroundedResult(projectId: string, source: ExplanationSource, tier?: DurationMode): GroundedResult {
   const db = getDb();
   const project = db.select().from(schema.projects).where(eq(schema.projects.id, projectId)).get();
   if (!project) throw new AppError("project_not_found", "That project does not exist.", 404);
@@ -111,6 +115,11 @@ export function loadGroundedResult(projectId: string, source: ExplanationSource)
     if (!f) throw new AppError("not_found", `Finding ${source.code} was not found.`, 404);
     const ev = f.filePath && f.startLine ? [`${f.filePath}:${f.startLine}-${f.endLine ?? f.startLine}`] : [];
     return { ...base, title: `${f.code}: ${f.title}`, prose: [f.whatHappens, f.whyItMatters, f.businessImpact ?? "", f.remediation].filter(Boolean).join(" "), statements: [f.whatHappens, f.whyItMatters, f.businessImpact ?? "", `Fix: ${f.remediation}`].filter(Boolean).map((t) => ({ text: t, evidence: ev })), citations: ev.map((e) => parseCite(e)!).filter(Boolean), confidence: f.confidence === "high" ? "high" : f.confidence === "low" ? "low" : "medium", notes: [`${f.severity} ${f.category} finding, ${f.verification.replace("_", " ")}.`], components: f.filePath ? [{ name: f.filePath.split("/").pop()!, kind: "file", path: f.filePath, line: f.startLine ?? 1 }] : [], edges: [], steps: [] };
+  }
+  if (tier) {
+    const manifest = projectRows(schema.files, projectId).find(f => f.path === "package.json");
+    return projectStory(docs, projectRows(schema.findings, projectId), tier, project.name,
+      manifest ? getFileContents([manifest.hash]).get(manifest.hash) : undefined);
   }
   // Whole system.
   const brief = docs.brief;
@@ -179,13 +188,13 @@ export function buildSources(projectId: string, result: GroundedResult): SourceR
   const contents = getFileContents(cites.map((c) => files.get(c.path)?.hash).filter((x): x is string => !!x));
   for (const c of cites) {
     const f = files.get(c.path);
-    if (!f) continue;
+    if (!f || (result.chapters && (c.startLine < 1 || c.endLine < c.startLine || c.endLine > f.lines))) continue;
     const start = Math.max(1, Math.min(c.startLine, f.lines || c.startLine));
     const end = Math.max(start, Math.min(c.endLine, f.lines || c.endLine));
     const key = `${c.path}:${start}-${end}`;
     if (seen.has(key)) continue;
     const text = contents.get(f.hash);
-    seen.set(key, { id: `s${seen.size + 1}`, kind: "code", label: key, path: c.path, startLine: start, endLine: end, snippet: text ? sliceLines(text, start, Math.min(end, start + 24)) : undefined, note: (c as { note?: string }).note });
+    seen.set(key, { id: `s${seen.size + 1}`, kind: "code", label: key, path: c.path, startLine: start, endLine: end, snippet: text ? redactSecrets(sliceLines(text, start, Math.min(end, start + 24))) : undefined, note: (c as { note?: string }).note });
   }
   return [...seen.values()];
 }
@@ -221,9 +230,13 @@ export function baselineSpec(result: GroundedResult, ctx: CompileContext): Expla
   const evOf = (sid: string) => evidence.find((e) => e.sourceId === sid)!.id;
   const fallbackAll = result.kind === "question" && !result.insufficient;
   for (const st of result.statements) {
-    for (const sentence of splitSentences(st.text)) {
-      if (sentence.length < 12 || /^\(?no verifiable source/i.test(sentence)) continue;
-      const sids = sourcesFor(sentence, st.evidence, sources, fallbackAll);
+    for (const sentence of result.chapters ? [st.text] : splitSentences(st.text)) {
+      if ((!result.chapters && sentence.length < 12) || /^\(?no verifiable source/i.test(sentence)) continue;
+      const sids = result.chapters ? st.evidence.flatMap(e => {
+        const c = parseCite(e);
+        const source = c && sources.find(s => c.path === s.path && c.startLine === s.startLine && c.endLine === s.endLine);
+        return source ? [source.id] : [];
+      }) : sourcesFor(sentence, st.evidence, sources, fallbackAll);
       claims.push({ id: `c${claims.length + 1}`, text: sentence, sourceIds: sids, evidenceIds: sids.map(evOf), confidence: sids.length ? result.confidence : "low", origin: "grounded-result", supported: sids.length > 0 });
     }
   }
@@ -243,6 +256,7 @@ export function baselineSpec(result: GroundedResult, ctx: CompileContext): Expla
   };
   for (const comp of result.components.slice(0, 8)) addConcept(comp.name, comp.kind);
   for (const cl of claims) {
+    if (result.chapters && !cl.supported) continue;
     for (const [re] of GLYPHS) {
       const m = cl.text.match(re);
       if (!m) continue;
@@ -292,7 +306,13 @@ export function baselineSpec(result: GroundedResult, ctx: CompileContext): Expla
 
   // Process: the result's own steps, otherwise claims phrased as a sequence.
   const processes: Process[] = [];
-  if (result.steps.length >= 2) processes.push({ id: "p1", name: "Flow", steps: result.steps.map((s, i) => ({ id: `p1.s${i + 1}`, label: s.label.slice(0, 80), detail: s.detail, claimIds: [] })), claimIds: [] });
+  if (result.chapters) {
+    const steps = result.statements.flatMap(s => {
+      const claim = claims.find(c => c.supported && s.text === c.text);
+      return claim && s.step ? [{ id: `p1.${claim.id}`, label: s.step, claimIds: [claim.id] }] : [];
+    });
+    if (steps.length >= 2) processes.push({ id: "p1", name: "Trace", steps, claimIds: steps.flatMap(s => s.claimIds) });
+  } else if (result.steps.length >= 2) processes.push({ id: "p1", name: "Flow", steps: result.steps.map((s, i) => ({ id: `p1.s${i + 1}`, label: s.label.slice(0, 80), detail: s.detail, claimIds: [] })), claimIds: [] });
   else {
     const seq = claims.filter((c) => c.supported && SEQUENCE.test(c.text));
     if (seq.length >= 2) processes.push({ id: "p1", name: "How it happens", steps: seq.slice(0, 6).map((c, i) => ({ id: `p1.s${i + 1}`, label: c.text.slice(0, 90), claimIds: [c.id] })), claimIds: seq.map((c) => c.id) });
@@ -319,17 +339,27 @@ export function baselineSpec(result: GroundedResult, ctx: CompileContext): Expla
     const conceptIds = concepts.filter((k) => cs.some((c) => c.text.toLowerCase().includes(k.name.toLowerCase()))).map((k) => k.id);
     sections.push({ id: `n${sections.length + 1}`, title, objective, claimIds: cs.map((c) => c.id), conceptIds, visual });
   };
-  const archVisual: VisualLayout = concepts.length >= 3 ? "architecture" : metrics.length ? "metric" : "statement";
-  pushSection("The setup", "Name the parts involved and how they connect.", rest.slice(0, 4), archVisual);
-  pushSection("What goes wrong", "Show where the problem appears.", problem.slice(0, 4), concepts.some((c) => c.glyph === "gpu") ? "contention" : metrics.length ? "metric" : archVisual);
-  if (processes.length) pushSection("Step by step", "Walk through the sequence.", supported.filter((c) => processes[0].claimIds.includes(c.id)).slice(0, 5), "process");
-  pushSection("The fix", "Show what changes and why it helps.", fix.slice(0, 4), fix.length && problem.length ? "comparison" : archVisual);
-  if (!sections.length) pushSection("The answer", "State the result.", supported.slice(0, 4), "statement");
+  if (result.chapters) {
+    for (const chapter of result.chapters) {
+      const cs = supported.filter(c => chapter.lines.some(l => l.text === c.text));
+      pushSection(chapter.title, chapter.objective, cs, chapter.visual);
+    }
+    if (!sections.length) throw new AppError("insufficient_evidence", "No project statements have usable source lines. Try explaining a documented file instead.", 422);
+  } else {
+    const archVisual: VisualLayout = concepts.length >= 3 ? "architecture" : metrics.length ? "metric" : "statement";
+    pushSection("The setup", "Name the parts involved and how they connect.", rest.slice(0, 4), archVisual);
+    pushSection("What goes wrong", "Show where the problem appears.", problem.slice(0, 4), concepts.some((c) => c.glyph === "gpu") ? "contention" : metrics.length ? "metric" : archVisual);
+    if (processes.length) pushSection("Step by step", "Walk through the sequence.", supported.filter((c) => processes[0].claimIds.includes(c.id)).slice(0, 5), "process");
+    pushSection("The fix", "Show what changes and why it helps.", fix.slice(0, 4), fix.length && problem.length ? "comparison" : archVisual);
+    if (!sections.length) pushSection("The answer", "State the result.", supported.slice(0, 4), "statement");
+  }
 
   const comparisons: Comparison[] = [];
-  if (problem.length && fix.length) comparisons.push({ id: "cmp1", title: "Before and after", before: { label: "Today", points: problem.slice(0, 3).map((c) => shorten(c.text)) }, after: { label: "With the fix", points: fix.slice(0, 3).map((c) => shorten(c.text)) }, claimIds: [...problem.slice(0, 3), ...fix.slice(0, 3)].map((c) => c.id) });
+  if (!result.chapters && problem.length && fix.length) comparisons.push({ id: "cmp1", title: "Before and after", before: { label: "Today", points: problem.slice(0, 3).map((c) => shorten(c.text)) }, after: { label: "With the fix", points: fix.slice(0, 3).map((c) => shorten(c.text)) }, claimIds: [...problem.slice(0, 3), ...fix.slice(0, 3)].map((c) => c.id) });
 
   const hints: VisualizationHint[] = sections.map((s, i) => ({ id: `v${i + 1}`, kind: s.visual, subjectIds: s.conceptIds, sectionId: s.id }));
+  // Give each code chapter its own primary excerpt, even when the first chapter has many supporting tests.
+  const codeSources = new Set(sections.filter(s => s.visual === "code").map(s => supported.find(c => s.claimIds.includes(c.id))?.sourceIds[0]));
   const summary = supported[0]?.text ?? result.prose.slice(0, 240);
   const now = ctx.now ?? Date.now();
   const spec: ExplanationArtifactSpec = {
@@ -338,14 +368,17 @@ export function baselineSpec(result: GroundedResult, ctx: CompileContext): Expla
     audience: { level: ctx.audience ?? "intermediate" },
     objectives: sections.map((s) => s.objective),
     concepts, claims, evidence, relationships, processes, metrics, comparisons,
-    codeReferences: sources.filter((s) => s.snippet).slice(0, 4).map((s, i) => ({ id: `code${i + 1}`, sourceId: s.id, path: s.path!, startLine: s.startLine!, endLine: Math.min(s.endLine!, s.startLine! + 14), code: (s.snippet ?? "").split("\n").slice(0, 15).join("\n"), caption: s.note ?? s.label, claimIds: claims.filter((c) => c.sourceIds.includes(s.id)).map((c) => c.id).slice(0, 4) })),
-    examples: [], uncertainties: [
+    codeReferences: sources.filter((s) => s.snippet && (!result.chapters || codeSources.has(s.id))).slice(0, 4).map((s, i) => ({ id: `code${i + 1}`, sourceId: s.id, path: s.path!, startLine: s.startLine!, endLine: Math.min(s.endLine!, s.startLine! + 14), code: (s.snippet ?? "").split("\n").slice(0, 15).join("\n"), caption: s.note ?? s.label, claimIds: claims.filter((c) => c.sourceIds.includes(s.id)).map((c) => c.id).slice(0, 4) })),
+    examples: result.chapters ? supported.filter(c => /^The test expects -?[\d.]+ from [\w$]+\(-?[\d.]+\)\.$/.test(c.text)).map(c => ({
+      id: `example-${c.id}`, title: "Expected result", description: c.text, claimIds: [c.id],
+    })) : [], uncertainties: [
       ...(result.insufficient ? [{ id: "u1", text: "The repository did not contain enough evidence to answer every part of this question.", claimIds: [] }] : []),
       ...claims.filter((c) => !c.supported).slice(0, 3).map((c, i) => ({ id: `u${i + 2}`, text: `Not traced to a source: ${shorten(c.text)}`, claimIds: [c.id] })),
     ],
     caveats: result.notes.slice(0, 3),
     sources,
-    narrative: { hook: result.question ?? result.title, sections, conclusion: supported[supported.length - 1]?.text ?? summary },
+    narrative: { hook: result.chapters ? `How does ${result.title} work?` : result.question ?? result.title, sections,
+      conclusion: result.chapters ? (processes[0] ? `When ${processes[0].steps[0].label} changes, which step should you test first?` : "Which assumption would you check against the source first?") : supported[supported.length - 1]?.text ?? summary },
     visualizationHints: hints,
     provenance: [{ id: "pv1", stage: "compile", at: now, by: "deterministic", inputHash: sha256(JSON.stringify(result)).slice(0, 16), note: `Compiled from ${result.sourceRunId} (${result.statements.length} statements, ${sources.length} sources).` }],
     confidence: 0,
@@ -541,10 +574,10 @@ export function applyStructure(base: ExplanationArtifactSpec, raw: Structure, mo
 
 export interface CompileOutcome { spec: ExplanationArtifactSpec; result: GroundedResult; ai: { used: boolean; model?: string; dropped: string[]; error?: string; usage?: { inputTokens: number; outputTokens: number } } }
 
-export async function compileExplanation(projectId: string, source: ExplanationSource, opts: { audience?: AudienceLevel; useAI?: boolean } = {}): Promise<CompileOutcome> {
-  const result = loadGroundedResult(projectId, source);
+export async function compileExplanation(projectId: string, source: ExplanationSource, opts: { audience?: AudienceLevel; useAI?: boolean; tier?: DurationMode } = {}): Promise<CompileOutcome> {
+  const result = loadGroundedResult(projectId, source, opts.tier);
   const base = baselineSpec(result, { projectId, audience: opts.audience });
-  const provider = opts.useAI === false ? null : getAIProvider();
+  const provider = result.chapters || opts.useAI === false ? null : getAIProvider();
   if (!provider || base.claims.filter((c) => c.supported).length === 0) return { spec: base, result, ai: { used: false, dropped: [] } };
   const meter = new UsageMeter();
   const parts = await tryAnalyze(provider, meter, { task: "explainer-structure", system: SAFETY_PREAMBLE, prompt: partsPrompt(result, base), schema: PartsSchema, maxTokens: 6000 });

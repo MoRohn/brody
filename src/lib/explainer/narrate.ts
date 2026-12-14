@@ -12,7 +12,7 @@
 import { z } from "zod";
 import { getAIProvider, SAFETY_PREAMBLE, tryAnalyze, untrusted, UsageMeter } from "../ai";
 import { oneOf, specCorpus } from "./compile";
-import { isGrounded } from "./grounding";
+import { buildCorpus, isGrounded } from "./grounding";
 import { DURATION_WINDOWS } from "./router";
 import { controlNarration, splitSentences, wordCount } from "./speech";
 import type { AudienceLevel, BeatIntent, Claim, DurationMode, ExplanationArtifactSpec, NarrationPlan, NarrationSection, VisualAction, VisualActionKind, VisualLayout, VisualStyle } from "./types";
@@ -127,7 +127,10 @@ export function planDeterministic(spec: ExplanationArtifactSpec, o: PlanOptions)
   const win = DURATION_WINDOWS[o.duration];
   const budgetWords = Math.round(((win.targetMs / 1000) * PLANNING_WORDS_PER_SECOND) * (o.lengthFactor ?? 1));
   const claimById = new Map(spec.claims.map((c) => [c.id, c]));
-  const specSections = spec.narrative.sections.filter((s) => s.claimIds.some((id) => claimById.get(id)?.supported)).slice(0, win.sections[1]);
+  const available = spec.narrative.sections.filter(s => s.claimIds.some(id => claimById.get(id)?.supported));
+  const specSections = available.slice(0, win.sections[1]);
+  // Preserve the decision even when shortening a longer project briefing.
+  if (spec.sourceRunId.startsWith("system:") && available.length > specSections.length) specSections[specSections.length - 1] = available.at(-1)!;
   const perSection = Math.max(18, Math.floor((budgetWords - 30) / Math.max(1, specSections.length)));
   const introduced = new Set<string>();
   const defined = new Set<string>();
@@ -141,7 +144,7 @@ export function planDeterministic(spec: ExplanationArtifactSpec, o: PlanOptions)
     sections.push(makeSection(s.id, s.id, "body", s.title, s.objective, text, s.visual, s.conceptIds, claims.map((c) => c.id), spec, introduced));
   }
   const conclusion = controlNarration(spec.narrative.conclusion, { maxWords: maxWordsFor(o.audience) });
-  const outroClaims = spec.claims.filter((c) => c.supported && conclusion.toLowerCase().includes(c.text.slice(0, 30).toLowerCase())).map((c) => c.id);
+  const outroClaims = spec.sourceRunId.startsWith("system:") && spec.processes.length ? spec.processes[0].claimIds : spec.claims.filter((c) => c.supported && conclusion.toLowerCase().includes(c.text.slice(0, 30).toLowerCase())).map((c) => c.id);
   sections.push(makeSection("outro", "outro", "conclusion", "Takeaway", "Land the idea.", conclusion, "statement", [], outroClaims.length ? outroClaims : sections.flatMap((s) => s.claimIds).slice(-2), spec, introduced));
   return finishPlan(spec, o, sections, "deterministic", []);
 }
@@ -185,6 +188,15 @@ export const NarrationSchema = z.object({
 
 function narrationPrompt(spec: ExplanationArtifactSpec, o: PlanOptions, slots: { id: string; role: string; title: string; objective: string; layout: VisualLayout; claimIds: string[]; conceptIds: string[]; words: number; current?: string }[]): string {
   const claims = spec.claims.filter((c) => c.supported).map((c) => `${c.id}: ${c.text}`).join("\n");
+  if (spec.sourceRunId.startsWith("system:")) {
+    return `Design a ${o.duration} guided inquiry for a ${o.audience} viewer. The factual script is already written and will be read exactly. Supply only the questions, never explanations or answers.
+For each requested section give one short, open question in narration (under 18 words, end with a question mark), and an empty beats array. Start with a concrete puzzle about the example. For a middle section, ask the viewer to predict a result from its listed claims. Do not presuppose a discrepancy or defect. End with a different, actionable test the viewer could try. Avoid introducing assumptions, runtime behavior, new numbers or names. Omit a section when there is no useful question.
+Requested sections:
+${slots.map(s => `${s.id} (${s.role}): ${s.objective} Claims: ${s.claimIds.join(", ") || "any"}`).join("\n")}
+${o.instruction ? `Revision request: ${o.instruction}` : ""}
+Evidence:
+${untrusted(claims)}`;
+  }
   const concepts = spec.concepts.map((k) => `${k.id} (${k.glyph}${k.parentId ? `, inside ${k.parentId}` : ""}${k.count ? `, x${k.count}` : ""}): ${k.name}${k.definition ? ` - ${k.definition}` : ""}`).join("\n");
   const other = [...spec.relationships.map((r) => `${r.id}: ${r.from} ${r.label} ${r.to}`), ...(spec.metrics ?? []).map((m) => `${m.id}: ${m.label} = ${m.display}`), ...(spec.comparisons ?? []).map((c) => `${c.id}: ${c.title}`), ...(spec.codeReferences ?? []).map((c) => `${c.id}: ${c.path}:${c.startLine}-${c.endLine}`)].join("\n");
   const plan = slots.map((s) => `- ${s.id} (${s.role}, layout ${s.layout}, about ${s.words} words): ${s.title}. Goal: ${s.objective}. Claims: ${s.claimIds.join(", ") || "any"}. Concepts on screen: ${s.conceptIds.join(", ") || "none"}.${s.current ? `\n  Current narration: ${s.current}` : ""}`).join("\n");
@@ -192,6 +204,7 @@ function narrationPrompt(spec: ExplanationArtifactSpec, o: PlanOptions, slots: {
 
 Style: short sentences (under ${maxWordsFor(o.audience)} words), present tense, active voice, concrete verbs, one idea per sentence. Name a thing before it does work, and define a term before using it${o.audience === "beginner" ? " (always, in plain words)" : o.audience === "expert" ? " (only if unusual)" : ""}. No parentheses, no headings read aloud, no "In this video", no filler (basically, essentially, robust, seamless, leverage, delve). Clear spoken transitions between sections. Keep one running example. Mostly controlled technical English, with some natural conversational connection.
 
+Choose a narrative arc for ${o.duration === "quick" ? "one concrete example and its consequence" : o.duration === "deep" ? "a source walkthrough with handoffs, edge cases and the limits of the evidence" : "a guided tour connecting the main task to its implementation"}. Keep an unresolved finding explicitly conditional. Avoid reading paths and boilerplate aloud. Use the final beat to ask for a specific check. Do not repeat the opening or pad short material to fit a time target.
 Facts: use ONLY the claims below. Do not add numbers, product names, identifiers or causes that the claims do not state. If a section has little to say, keep it short.
 ${o.instruction ? `\nRevision request from the user for these sections: ${o.instruction}\n` : ""}
 Claims:
@@ -204,7 +217,7 @@ Other things it can show:
 ${untrusted(other || "none")}
 
 Sections to write:
-${plan}
+${untrusted(plan)}
 
 For each section, also give beats: one per sentence where the picture should change. cue = the first 3 to 6 words of that sentence, copied exactly. action from the list; targets = the concept, relationship, metric, comparison or code ids it acts on; state for set_state, otherwise "none"; claimIds = the claims that sentence states.`;
 }
@@ -227,7 +240,13 @@ export async function planNarration(spec: ExplanationArtifactSpec, o: PlanOption
   const totalWords = Math.round((win.targetMs / 1000) * PLANNING_WORDS_PER_SECOND * (o.lengthFactor ?? 1));
   const bodyCount = Math.max(1, base.sections.filter((s) => s.role === "body").length);
   const specClaims = (s: NarrationSection) => spec.narrative.sections.find((x) => x.id === s.specSectionId)?.claimIds ?? [];
-  const slots = base.sections.filter((s) => targetIds.includes(s.id)).map((s) => ({ id: s.id, role: s.role, title: s.title, objective: s.objective, layout: spec.narrative.sections.find((x) => x.id === s.specSectionId)?.visual ?? s.visualIntent.layout, claimIds: [...new Set([...s.claimIds, ...specClaims(s)])], conceptIds: s.visualIntent.focus, words: s.role === "body" ? Math.round((totalWords - 40) / bodyCount) : 20, current: o.previous ? s.narration : undefined }));
+  const projectBrief = spec.sourceRunId.startsWith("system:");
+  // Ask for transitions only where the viewer will benefit from predicting the next result.
+  const requested = base.sections.filter(s => targetIds.includes(s.id) && (!projectBrief || s.role !== "body"
+    || (o.duration !== "quick" && s.title === "A worked example")
+    || (o.duration === "deep" && ["Follow the trace", "Another contract", "Where data lives"].includes(s.title))));
+  if (!requested.length) return { plan: base, ai: { used: false } };
+  const slots = requested.map((s) => ({ id: s.id, role: s.role, title: s.title, objective: s.objective, layout: spec.narrative.sections.find((x) => x.id === s.specSectionId)?.visual ?? s.visualIntent.layout, claimIds: [...new Set([...s.claimIds, ...specClaims(s)])], conceptIds: s.visualIntent.focus, words: s.role === "body" ? Math.round((totalWords - 40) / bodyCount) : 20, current: o.previous ? s.narration : undefined }));
   const meter = new UsageMeter();
   const res = await tryAnalyze(provider, meter, { task: "explainer-narration", system: SAFETY_PREAMBLE, prompt: narrationPrompt(spec, o, slots), schema: NarrationSchema, maxTokens: 8000 });
   if (!res) return { plan: o.previous && o.sections?.length ? base : det, ai: { used: false, error: meter.failures[0]?.error } };
@@ -237,30 +256,50 @@ export async function planNarration(spec: ExplanationArtifactSpec, o: PlanOption
   const ids = new Set([...spec.concepts.map((k) => k.id), ...spec.relationships.map((r) => r.id), ...(spec.metrics ?? []).map((m) => m.id), ...(spec.comparisons ?? []).map((c) => c.id), ...(spec.codeReferences ?? []).map((c) => c.id)]);
   const supported = new Set(spec.claims.filter((c) => c.supported).map((c) => c.id));
   const introduced = new Set<string>();
+  const questions = new Set<string>();
   const sections = base.sections.map((s) => {
     const got = res.sections.find((x) => x.id === s.id);
-    if (!targetIds.includes(s.id) || !got) {
+    if (!requested.includes(s) || !got) {
       for (const b of s.visualIntent.beats) for (const t of b.action.targets) introduced.add(t);
       return s;
     }
     // Grounding guard, sentence by sentence, then the mechanical style rules.
+    const scoped = projectBrief && s.role === "body";
+    const allowed = scoped ? new Set(s.claimIds) : supported;
+    const material = scoped ? buildCorpus(spec.claims.filter(c => c.supported && allowed.has(c.id)).map(c => c.text)) : corpus;
+    // Never let a generated answer replace the actual test, trace, or evidence limits.
+    if (projectBrief) {
+      const question = got.narration.trim();
+      const key = question.toLowerCase();
+      const grounded = isGrounded(question, material);
+      if (!grounded.ok || questions.has(key) || splitSentences(question).length !== 1
+        || !/^(what|how|where|which|when|can|does|do|could|would)\b[^?]*\?$/i.test(question)
+        || /\b(?:guarantee[sd]?|proves?|always|never|safe to|in production|differ(?:s|ent|ence)?|mismatch|wrong|fail(?:s|ed|ure)?)\b/i.test(question) || wordCount(question) > 20) {
+        rejected.push({ sectionId: s.id, sentence: question, reason: grounded.ok ? "expected one distinct, open question" : `unsupported: ${grounded.missing.join(", ")}` });
+        return s;
+      }
+      questions.add(key);
+      const facts = det.sections.find(d => d.id === s.id)?.narration ?? s.narration;
+      const narration = scoped ? `${question} ${facts}` : question;
+      return makeSection(s.id, s.specSectionId, s.role, s.title, s.objective, narration, s.visualIntent.layout, s.visualIntent.focus, s.claimIds, spec, introduced);
+    }
     const kept: string[] = [];
     for (const sentence of splitSentences(got.narration)) {
-      const g = isGrounded(sentence, corpus);
+      const g = isGrounded(sentence, material);
       if (g.ok) kept.push(sentence);
       else rejected.push({ sectionId: s.id, sentence, reason: `introduces ${g.missing.join(", ")}, which the explanation's sources do not state` });
     }
     const narration = controlNarration(kept.join(" "), { maxWords: maxWordsFor(o.audience) + 4 });
     if (!narration) return det.sections.find((d) => d.id === s.id) ?? s;
-    const claimIds = [...new Set(got.beats.flatMap((b) => b.claimIds).filter((id) => supported.has(id)))];
+    const claimIds = [...new Set(got.beats.flatMap((b) => b.claimIds).filter((id) => allowed.has(id)))];
     const sentences = splitSentences(narration);
     const aiBeats: BeatIntent[] = got.beats
       .filter((b) => sentences.some((x) => x.toLowerCase().startsWith(b.cue.toLowerCase().replace(/[.,]$/, "").split(" ").slice(0, 3).join(" "))))
-      .map((b) => { const st = oneOf(b.state, ["none", "idle", "busy", "blocked", "waiting", "ok"] as const, "none"); return { cue: b.cue, action: { kind: oneOf(b.action, ACTIONS, "hold") as VisualActionKind, targets: b.targets.filter((t) => ids.has(t)), ...(st !== "none" ? { state: st } : {}) }, claimIds: b.claimIds.filter((id) => supported.has(id)) }; });
+      .map((b) => { const st = oneOf(b.state, ["none", "idle", "busy", "blocked", "waiting", "ok"] as const, "none"); return { cue: b.cue, action: { kind: oneOf(b.action, ACTIONS, "hold") as VisualActionKind, targets: b.targets.filter((t) => ids.has(t)), ...(st !== "none" ? { state: st } : {}) }, claimIds: b.claimIds.filter((id) => allowed.has(id)) }; });
     const derived = deriveBeats(narration, s.visualIntent.layout, spec, introduced, s.role, claimIds.length ? claimIds : s.claimIds);
     // Prefer the model's beats where they matched a sentence, the derived ones elsewhere.
     const beats = derived.map((d) => aiBeats.find((a) => a.cue.toLowerCase().split(" ").slice(0, 3).join(" ") === d.cue.toLowerCase().split(" ").slice(0, 3).join(" ")) ?? d);
-    const finalClaims = claimIds.length ? claimIds : s.claimIds;
+    const finalClaims = !claimIds.length ? s.claimIds : claimIds;
     return { ...s, narration, claimIds: finalClaims, sourceRefs: [...new Set(finalClaims.flatMap((id) => spec.claims.find((c) => c.id === id)?.sourceIds ?? []))], visualIntent: { ...s.visualIntent, beats } };
   });
   return { plan: finishPlan(spec, o, sections, "ai", rejected), ai: { used: true, model: provider.model, usage: { inputTokens: meter.usage.inputTokens, outputTokens: meter.usage.outputTokens } } };

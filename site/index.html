@@ -177,6 +177,38 @@
           <p><a href="https://github.com/MoRohn/brody/blob/main/docs/validation/PUBLIC_REVIEW.md">Read the method and limitations</a> · <a href="https://github.com/MoRohn/brody/blob/main/docs/validation/public-review-results.json">Inspect the measurements</a></p>
         </article>
 
+        <article class="split reverse" id="explainer">
+          <div class="copy">
+            <p class="kicker">Project explainers</p>
+            <h3>What happens when a shop takes an order?</h3>
+            <p>Watch Brody explain the sample shop in 49 seconds. See the test for converting a price to cents, follow an order through three files and hear what a reviewer should check next.</p>
+            <p>Open <strong>Explainers</strong> after analysis. Choose a Quick brief, Guided tour or Deep dive. Preview the sources before you decide to make a video. No Ask run is required.</p>
+            <p>Run <code>npm run kokoro:setup</code> once to use neural narration on your device. <a href="https://github.com/MoRohn/brody/blob/main/docs/EXPLAINER.md#kokoro-neural-speech">Choose a voice</a></p>
+          </div>
+          <figure class="frame">
+            <video controls playsinline preload="none" poster="media/kokoro-example.webp" width="1280" height="720" aria-label="Sample shop walkthrough narrated by Kokoro Heart" src="media/sample-shop.mp4">
+              <track kind="captions" label="English" srclang="en" src="media/sample-shop.vtt" default>
+              <a href="media/sample-shop.mp4">Download the sample shop walkthrough</a>
+            </video>
+            <figcaption>Quick brief · Kokoro Heart · Generated offline from the sample project</figcaption>
+          </figure>
+        </article>
+
+        <article class="split">
+          <div class="copy">
+            <p class="kicker">Executive deck</p>
+            <h3>What should the team verify first?</h3>
+            <p>In the sample shop, five of ten findings have been verified. A possible exposed credential still needs confirmation. The decision slide points to the file, explains the potential impact and sets out what to check before acting.</p>
+            <p>Present a five-slide decision brief or open the full deck. Export PowerPoint with speaker notes, a PDF or a web presentation. <a href="https://github.com/MoRohn/brody/blob/main/docs/validation/BRIEFINGS.md">See the validation results</a></p>
+          </div>
+          <figure class="frame">
+            <a href="media/decision-brief.webp">
+              <img src="media/decision-brief.webp" width="2120" height="1194" loading="lazy" alt="Enlarge the decision slide for SEC-001 with evidence and a conditional recommendation.">
+            </a>
+            <figcaption>Slide four connects the recommendation to the review and its sources.</figcaption>
+          </figure>
+        </article>
+
         <article class="split">
           <div class="copy">
             <p class="kicker">Security and privacy</p>
@@ -240,13 +272,13 @@
           </article>
           <article class="card">
             <p class="kicker">Reports</p>
-            <h3>A deck for the room, files for the record</h3>
-            <p>Every view downloads as PDF, Word, Markdown, a web page, or JSON. The executive deck is a 14-slide briefing in business language, as PowerPoint with speaker notes, PDF, or a page you can present from. Each slide names the report section behind it.</p>
+            <h3>Reports for different readers</h3>
+            <p>Start with the executive summary or open the complete technical report for every finding, file and map. Download a PDF, Word, Markdown, a web page or JSON.</p>
           </article>
           <article class="card">
             <p class="kicker">Explainers</p>
             <h3>The same result, four ways</h3>
-            <p>An Ask answer, a file, an area, a finding, or the whole system can become a clear explanation, a diagram, an interactive explainer, or a narrated video. All four come from one grounded explanation. Animation is cut to measured word timings, not a guessed speaking rate. Narration stays on the machine unless you allow a cloud voice.</p>
+            <p>A project, file, area, finding or Ask answer can become a written explanation, a diagram, an interactive explainer or a narrated video. Animation follows measured speech. Kokoro measures each sentence and runs on your machine.</p>
           </article>
           <article class="card">
             <p class="kicker">Architecture</p>
@@ -385,7 +417,7 @@ npm run dev</code></pre>
           <div><strong>src/lib/formal</strong><p>Lean 4 targets, models, repair, the axiom check, and the fidelity audit.</p></div>
           <div><strong>src/lib/explainer</strong><p>Explanation IR, narration, measured timing, and video jobs.</p></div>
           <div><strong>src/lib/map</strong><p>Trees, graphs, change impact, and diagrams.</p></div>
-          <div><strong>src/lib/deck</strong><p>The 14-slide executive deck, from the same analysis as the report.</p></div>
+          <div><strong>src/lib/deck</strong><p>Decision briefs and full decks with report references and presenter notes.</p></div>
         </div>
         <figure class="frame" style="margin-top: 1.2rem">
           <img src="media/explain.webp" width="2880" height="1800" alt="System explanation at the whole-system level, with statements linked to source." loading="lazy">

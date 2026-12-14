@@ -292,7 +292,7 @@ h3 { margin: 0 0 0.4rem; font-size: 1.35rem; }
   overflow: hidden;
   box-shadow: var(--shadow);
 }
-.frame img { display: block; width: 100%; height: auto; background: var(--panel-2); }
+.frame img, .frame video { display: block; width: 100%; height: auto; background: var(--panel-2); }
 .frame figcaption, .note { color: var(--muted); font-size: 0.92rem; }
 .frame figcaption { margin: 0; padding: 0.7rem 0.95rem 0.85rem; }
 

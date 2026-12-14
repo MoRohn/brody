@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, useApi } from "@/lib/client";
+import type { DurationMode } from "@/lib/explainer/types";
 import type { ExplanationSource, ExplanationView, JobView } from "@/lib/explainer";
 
 export const ACTIVE = (j: JobView | null | undefined) => !!j && (j.status === "queued" || j.status === "running");
@@ -49,8 +50,8 @@ export function useJob(jobId: string | null, onEnd?: (job: JobView) => void) {
   return state && state.id === jobId ? state.job : null;
 }
 
-export async function openExplanation(projectId: string, source: ExplanationSource, audience?: string): Promise<ExplanationView> {
-  const r = await api<{ explanation: ExplanationView }>("/api/explanations", { method: "POST", body: JSON.stringify({ projectId, source, ...(audience ? { audience } : {}) }) });
+export async function openExplanation(projectId: string, source: ExplanationSource, audience?: string, tier?: DurationMode): Promise<ExplanationView> {
+  const r = await api<{ explanation: ExplanationView }>("/api/explanations", { method: "POST", body: JSON.stringify({ projectId, source, tier, ...(audience ? { audience } : {}) }) });
   return r.explanation;
 }
 

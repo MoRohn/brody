@@ -38,7 +38,7 @@ export function spreadWords(sentence: string, offsetChars: number, startMs: numb
  * the sentences with a fixed pause. Sentence boundaries are measured; words inside a sentence are spread over its
  * audible span and the result says so (granularity "sentence"). Shared by every local voice that reports no timings.
  */
-export async function synthesizeBySentence(req: TTSRequest, provider: string, speak: (sentence: string, wavPath: string) => Promise<void>, meta: Record<string, unknown> = {}): Promise<TTSResult> {
+export async function synthesizeBySentence(req: TTSRequest, provider: string, speak: ((sentence: string, wavPath: string) => Promise<void>) | null, meta: Record<string, unknown> = {}): Promise<TTSResult> {
   fs.mkdirSync(req.workDir, { recursive: true });
   const sentences = splitSentences(req.text);
   const parts: Buffer[] = [];
@@ -48,7 +48,7 @@ export async function synthesizeBySentence(req: TTSRequest, provider: string, sp
   for (let i = 0; i < sentences.length; i++) {
     const s = sentences[i];
     const raw = path.join(req.workDir, `s${i}-raw.wav`);
-    try { await speak(s, raw); } catch (e) { throw e instanceof TTSError ? e : new TTSError(`${provider} failed on sentence ${i + 1}: ${(e as Error).message}`, provider, true); }
+    try { await speak?.(s, raw); } catch (e) { throw e instanceof TTSError ? e : new TTSError(`${provider} failed on sentence ${i + 1}: ${(e as Error).message}`, provider, true); }
     if (!fs.existsSync(raw)) throw new TTSError(`${provider} wrote no audio for sentence ${i + 1}.`, provider, true);
     const wav = path.join(req.workDir, `s${i}.wav`);
     await toPcmWav(raw, wav, { signal: req.signal });

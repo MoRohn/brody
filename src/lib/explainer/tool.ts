@@ -39,7 +39,7 @@ export const TOOLS: ToolDefinition[] = [
         projectId: { type: "string", description: "The Brody project id." },
         sourceRunId: { type: "string", description: "The result to explain: question:<id> (an Ask answer), file:<path>, area:<id>, module:<path>, finding:<code>, or system." },
         mode: { type: "string", enum: ["text", "diagram", "interactive", "video", "auto"], description: "auto follows Brody's mode recommendation." },
-        duration: { type: "string", enum: ["quick", "standard", "deep"], description: "quick 30-60 s, standard 1-3 min, deep 3-10 min." },
+        duration: { type: "string", enum: ["quick", "standard", "deep"], description: "For system previews, selects the story depth. Video targets are quick 30-60 s, standard 1-3 min, deep 3-10 min." },
         audience: { type: "string", enum: ["beginner", "intermediate", "expert"] },
         style: { type: "string", enum: ["brody", "brody-light", "calm"] },
       },
@@ -76,7 +76,8 @@ export async function invokeTool(name: string, args: unknown): Promise<Record<st
   switch (name) {
     case "create_explainer": {
       const a = parse(CreateArgs);
-      const { explanation } = await createExplanation({ projectId: a.projectId, source: parseSourceRunId(a.sourceRunId), audience: a.audience });
+      const source = parseSourceRunId(a.sourceRunId);
+      const { explanation } = await createExplanation({ projectId: a.projectId, source, audience: a.audience, tier: source.kind === "system" ? a.duration : undefined });
       const mode = a.mode === "auto" || !a.mode ? (explanation.router.recommendedModes.includes("video") ? "video" : explanation.router.recommendedModes.includes("diagram") ? "diagram" : "text") : a.mode;
       const base = { ...summarize(explanation), mode };
       if (mode === "text") return { ...base, text: explanation.clear };

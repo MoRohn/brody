@@ -98,21 +98,23 @@ export function explanationView(row: ExplanationRow): ExplanationView {
   };
 }
 
-export interface CreateInput { projectId: string; source: ExplanationSource; audience?: AudienceLevel; intent?: string; reuse?: boolean; useAI?: boolean }
+export interface CreateInput { projectId: string; source: ExplanationSource; tier?: DurationMode; audience?: AudienceLevel; intent?: string; reuse?: boolean; useAI?: boolean }
 
 /** Compile (or reuse) the explanation of one Brody result. Reuse is the default: the same result explains the same way. */
 export async function createExplanation(input: CreateInput): Promise<{ explanation: ExplanationView; created: boolean }> {
-  const project = getDb().select({ id: schema.projects.id, status: schema.projects.status }).from(schema.projects).where(eq(schema.projects.id, input.projectId)).get();
+  const project = getDb().select({ id: schema.projects.id, status: schema.projects.status, updatedAt: schema.projects.updatedAt }).from(schema.projects).where(eq(schema.projects.id, input.projectId)).get();
   if (!project) throw new AppError("project_not_found", "That project does not exist.", 404);
   if (project.status !== "ready") throw new AppError("analysis_not_ready", "The project has not finished analysis yet.", 409);
-  const rid = sourceRunId(input.source);
+  if (input.tier && input.source.kind !== "system") throw new AppError("invalid_request", "Choose the whole system for a project briefing.", 400);
+  const rid = input.tier ? `system:${input.tier}:${project.updatedAt}` : sourceRunId(input.source);
   if (input.reuse !== false) {
     const existing = findExplanation(input.projectId, rid);
     if (existing && (!input.audience || existing.audience === input.audience)) return { explanation: explanationView(existing), created: false };
   }
-  const out = await compileExplanation(input.projectId, input.source, { audience: input.audience, useAI: input.useAI });
-  const router = routeModes(out.spec, { intent: input.intent, localRender: effectiveRouting().execution !== "cloud" });
-  const row = insertExplanation(input.projectId, input.source, rid, out.spec, router, { ai: out.ai.used, model: out.ai.model ?? null, dropped: out.ai.dropped, error: out.ai.error ?? null, usage: out.ai.usage ?? null, statements: out.result.statements.length });
+  const out = await compileExplanation(input.projectId, input.source, { audience: input.audience, useAI: input.useAI, tier: input.tier });
+  out.spec.sourceRunId = rid;
+  const router = routeModes(out.spec, { requestedDepth: input.tier, intent: input.intent, localRender: effectiveRouting().execution !== "cloud" });
+  const row = insertExplanation(input.projectId, input.source, rid, out.spec, router, { tier: input.tier, ai: out.ai.used, model: out.ai.model ?? null, dropped: out.ai.dropped, error: out.ai.error ?? null, usage: out.ai.usage ?? null, statements: out.result.statements.length });
   return { explanation: explanationView(row), created: true };
 }
 

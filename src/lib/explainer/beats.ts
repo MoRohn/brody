@@ -66,7 +66,10 @@ export function extractBeats(sections: NarrationSection[], audio: SectionAudio[]
       }
       // Two cues on the same word would make a zero-length beat: keep the first and merge the action into it.
       const prev = local[local.length - 1];
-      if (prev && words[idx].startMs <= prev.startMs) {
+      // Compare in the same millisecond grid as the stored beat. Fractional frame offsets can
+      // otherwise put a second cue a fraction of a millisecond after the rounded first cue.
+      const startMs = a.startMs + Math.round(Math.round((words[idx].startMs - a.startMs) * 1000) / 1000);
+      if (prev && startMs <= prev.startMs) {
         warnings.push({ sectionId: sec.id, cue: intent.cue, detail: "cue landed on the same word as the previous beat; merged" });
         continue;
       }
@@ -77,7 +80,7 @@ export function extractBeats(sections: NarrationSection[], audio: SectionAudio[]
         cueText: intent.cue,
         // Rounded RELATIVE to the section, so a section's beats (and its scene's hash) do not depend on where the section
         // falls in the video: an earlier section that gets longer must not change this section's render.
-        startMs: a.startMs + Math.round(Math.round((words[idx].startMs - a.startMs) * 1000) / 1000),
+        startMs,
         endMs: 0,
         visualAction: intent.action,
         claimIds: intent.claimIds.length ? intent.claimIds : sec.claimIds,

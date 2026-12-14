@@ -18,11 +18,12 @@ export async function GET(req: Request, { params }: Ctx) {
     getReadyProject(id);
     const u = new URL(req.url);
     const format = (u.searchParams.get("format") ?? "html").toLowerCase().replace("powerpoint", "pptx");
+    const brief = u.searchParams.get("brief") === "1";
     const brand = u.searchParams.get("brand") !== "0";
-    if (format === "outline") return json(deckOutline(id, { brand }));
+    if (format === "outline") return json(deckOutline(id, { brand, brief }));
     if (!isDeckFormat(format)) throw new AppError("invalid_request", `Unsupported deck format "${format}".`, 400, `Use one of: ${DECK_FORMATS.join(", ")}.`);
     const inline = u.searchParams.get("download") === "0" && format !== "pptx";
-    const f = await exportDeck(id, format, { brand });
+    const f = await exportDeck(id, format, { brand, brief });
     return new Response(typeof f.body === "string" ? f.body : new Uint8Array(f.body), {
       headers: { "Content-Type": f.contentType, "Cache-Control": "no-store", "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${f.filename}"`, "X-Content-Type-Options": "nosniff", ...(format === "html" ? htmlSecurityHeaders() : {}) },
     });

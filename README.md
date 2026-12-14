@@ -48,6 +48,24 @@ The `display` function accepts cents and divides by 100. Brody checks what each 
 
 Brody checks whether a proposed edit applies to a copy of the snapshot. Where a static check can run again, the result is recorded separately. Run your own tests before accepting the change.
 
+### From project to narrated walkthrough
+
+Open **Explainers** on an analyzed project. Choose **Quick brief**, **Guided tour** or **Deep dive** and select **Preview explainer**. Read the story and check its sources for free, without asking a question or starting a render. Choose **Video** when you want narration.
+
+![A worked example pairs the toCents implementation with the test that expects 199 from 1.99](docs/screenshots/kokoro-example.png)
+
+[Watch the 49-second sample with captions](https://morohn.github.io/brody/#explainer)
+
+Run `npm run kokoro:setup` once for neural speech on your machine. Automatic voice selection then prefers **Kokoro Heart**. You can switch narrators in Video. Brody measures each sentence to time the animation and captions. [Voice setup and privacy](docs/EXPLAINER.md#kokoro-neural-speech)
+
+### A decision brief for leadership
+
+In **Executive Deck**, choose **Decision brief** for five slides or keep **Full deck** for a broader review. In this sample, the team has checked five findings out of ten. The decision slide identifies the next one to verify, explains the potential impact and lists the evidence to bring back.
+
+![Sample shop decision slide with finding SEC-001 and a verification request](docs/screenshots/decision-brief.png)
+
+[Compare chapters, exports and live narration on date-fns and D3 Ease](docs/validation/BRIEFINGS.md)
+
 ### Cryptographic migration planning
 
 ![Security and Privacy separates protection of archive keys from payload encryption and manifest signatures](docs/screenshots/migration.png)
@@ -149,6 +167,7 @@ On macOS and Linux, `start brody` and `brody` point at `scripts/brody.sh`; insta
 npm run analyze -- ./path/to/project --out ./report   # CODEBASE_REPORT.md, report.pdf, report.docx, report.html, report.json
 npm run convert -- notes.md                            # any Markdown file to PDF and Word with the same renderers
 npm run worker                                         # optional standalone job worker (EMBEDDED_WORKER=off on the web server)
+npm run kokoro:setup                                   # install and test Kokoro neural speech (one time)
 npm run explainer:setup                                # check FFmpeg and a voice, install Manim (Brody also does this by itself on start)
 npm run explainer:mcp                                  # the explainer tools over MCP (stdio), for agents
 ```
@@ -187,8 +206,8 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for design decisions and exte
 | **Ask Repository** | Structural questions ("who depends on X?", "what writes to `orders`?", "what happens after `POST /checkout`?") answered exactly from the graph; open questions answered by the model from retrieved excerpts. Every answer cites lines and says when the evidence is insufficient. |
 | **Search** | ⌘K across files, paths, symbols, code, findings and generated documentation, with filters. |
 | **Reports** | Every view downloads as PDF, Word or Markdown, plus a web page and JSON. The main report opens with a business Executive Summary; the Complete Technical Report keeps every finding, file, symbol and map. |
-| **Executive Deck** | A 14-slide leadership briefing from the same analysis, as editable PowerPoint with speaker notes, PDF or a web page you can present from. Every slide names the report section behind it. When the repository has them, the deck is drawn in the project's own branding: its logo on every slide (a variant for dark backgrounds where there is one), a palette derived from its declared brand colour (CSS variables, Tailwind or theme config, web manifest) or its logo, its social card or a screenshot on the cover, and a "The product" slide of its screenshots. A switch on the Deck page draws it in Brody's style instead. |
-| **Explainers** | Any result (an Ask answer, a file, area, folder or the whole system, a finding) becomes a clear explanation, a diagram, an interactive explainer or a **narrated, animated video**, all from one grounded Explanation IR. Narration is spoken by a local voice by default and the animation is cut to **measured** word timings; Manim and an HTML/SVG renderer draw the scenes; captions, transcript, chapters and sources come with every video; plain-language changes ("make this shorter", "redo just the final section") regenerate only what they touch. Also an agent tool and an MCP server. See [`docs/EXPLAINER.md`](docs/EXPLAINER.md). |
+| **Executive Deck** | A five-slide decision brief or a full 14-slide leadership deck, as editable PowerPoint with speaker notes, PDF or a web page you can present from. Every slide names the report section behind it. When the repository has them, the full deck is drawn in the project's own branding: its logo on every slide (a variant for dark backgrounds where there is one), a palette derived from its declared brand colour (CSS variables, Tailwind or theme config, web manifest) or its logo, its social card or a screenshot on the cover, and a "The product" slide of its screenshots. A switch on the Deck page draws it in Brody's style instead. |
+| **Explainers** | Start from a project or a specific result. Preview text, a diagram or an interactive explanation, then optionally render a video with captions, sources, chapters and transcript. Brody uses measured sentence timing for Kokoro and word timing when the engine supplies it. HTML/SVG and Manim render scenes. [Setup, refinement, API and MCP](docs/EXPLAINER.md). |
 | **Brody bundle** | Export a whole project as one `.zip` (analysis, source with secrets redacted, reports, one-click launchers) and reopen it in any Brody with the full interface and no re-analysis. |
 
 ### Brody bundle

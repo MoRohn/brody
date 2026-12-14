@@ -29,7 +29,6 @@ const num = (n: number) => n.toLocaleString("en-US");
 const pct = (f: number) => `${Math.round(f * 100)}%`;
 const plural = (n: number, w: string) => `${num(n)} ${w}${n === 1 ? "" : "s"}`;
 const cap = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
-const lower = (s: string) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : s);
 const list = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 const serious = (c: DeckContent) => c.quality.severity[0].count + c.quality.severity[1].count;
 
@@ -223,8 +222,8 @@ function wholeSentences(t: string, max: number): string {
 function summarySlide(c: DeckContent, art: Art): Slide {
   const C = art.P;
   const q = c.quality, n = serious(c), o = c.overview;
-  const title = q.level === "act" ? `${plural(n, "serious issue")} need attention before this system can be relied on`
-    : q.level === "watch" ? `Sound overall, with ${plural(n || q.total, n ? "serious issue" : "finding")} worth fixing soon` : "In good shape: no serious issues were found";
+  const title = n ? `${plural(n, "high or critical finding")} for the team to review`
+    : q.total ? `${plural(q.total, "finding")} in scope, none rated high or critical` : "No findings in the reviewed files";
   const { cv, done } = frame(art, "summary", "Executive summary", title, refText(c, "exec"), `${c.headline} ${c.summary} ${q.verdict} For the business: ${o.business.map((p) => `${p.value} ${p.label.toLowerCase()}. ${p.detail}`).join(" ")} For engineering: ${o.engineering.map((p) => `${p.value} ${p.label.toLowerCase()}. ${p.detail}`).join(" ")} First move: ${o.firstMove} Detail: ${refText(c, "exec")}.`);
   // Left: the verdict, what the system is, and the first move, on a dark card.
   const lw = 420, lh = 496;
@@ -530,11 +529,52 @@ function riskSlide(c: DeckContent, art: Art): Slide {
   return done();
 }
 
+/** One decision, with the distribution behind it and an explicit condition for closing it. */
+function decisionSlide(c: DeckContent, art: Art): Slide {
+  const C = art.P;
+  const lead = c.quality.priorities[0], evidence = c.decision;
+  const ready = evidence?.leadVerified;
+  const title = lead ? `${ready ? "Address" : "Verify"} ${lead.ref} · ${lead.issue}` : "What should we check on the next change?";
+  const action = c.actions.find(a => a.ref === lead?.ref);
+  const check = evidence?.check ?? "Verify the scope with the team responsible for the next release.";
+  const notes = [
+    lead ? `Open ${lead.ref}${evidence?.source ? " at " + evidence.source : ""}. ${lead.area}. ${lead.exposure}` : "No ranked issue was found in this snapshot.",
+    check, action ? `Proposed response if confirmed. ${action.action}.` : "",
+    "Before leaving the meeting, agree who will verify the result and what evidence they will bring back.",
+  ].join(" ");
+  const { cv, done } = frame(art, "decision", "Action · Decision brief", title, refText(c, "review", "recs"), notes);
+  const panel = 440;
+  cv.rect(X, TOP, panel, 492, { fill: C.deep, r: 18 });
+  cv.text("REVIEW EVIDENCE", X + 32, TOP + 28, 365, 26, { size: 15, color: C.glow, bold: true, spacing: 2 });
+  const v = evidence?.verified ?? 0, pending = evidence?.pending ?? 0, total = v + pending;
+  cv.fit(`${v} of ${total}`, X + 30, TOP + 70, 380, 88, { size: 64, min: 38, color: C.white, bold: true, font: "serif", maxLines: 1 });
+  cv.text("ranked findings verified", X + 32, TOP + 166, 370, 35, { size: 21, color: C.onDarkSoft });
+  cv.rect(X + 32, TOP + 225, 376, 14, { fill: C.muted });
+  if (v) cv.rect(X + 32, TOP + 225, 376 * v / total, 14, { fill: C.glow });
+  cv.text(`${pending} awaiting verification`, X + 32, TOP + 256, 370, 32, { size: 18, color: C.onDarkBody });
+  cv.line(X + 32, TOP + 319, X + 408, TOP + 319, { color: C.muted });
+  cv.fit([lead?.ref ?? "SCOPE", evidence?.source].filter(Boolean).join("  ·  "), X + 32, TOP + 337, 378, 46, { size: 18, min: 13, color: C.glow, bold: true, maxLines: 2 });
+  cv.fit(lead ? `${lead.area} · ${lead.severity} · ${ready ? "Verified" : "Needs verification"}` : "No ranked findings in this snapshot", X + 32, TOP + 384, 376, 84, { size: 20, min: 15, color: C.white, maxLines: 3 });
+  const rows = [
+    ["Potential impact", lead?.exposure ?? "The analysis covers the imported files. Confirm what changes in deployment."],
+    [ready ? "Proposed action" : lead ? "If confirmed" : "Next review", action?.action ?? "Review changed code and its tests together."],
+    ["Evidence to bring back", check],
+  ];
+  rows.forEach(([label, line], i) => {
+    const x = X + panel + 48, y = TOP + 14 + i * 164;
+    if (i) cv.line(x, y - 18, X + CW, y - 18, { color: C.line });
+    cv.text(`0${i + 1}`, x, y, 44, 30, { size: 19, bold: true, color: C.accent });
+    cv.text(label, x + 54, y, CW - panel - 102, 32, { size: 19, bold: true, color: C.accent });
+    cv.fit(line, x + 54, y + 36, CW - panel - 102, 98, { size: 24, min: 16, lh: 31, font: "serif", color: C.navy, maxLines: 4 });
+  });
+  return done();
+}
+
 function prioritiesSlide(c: DeckContent, art: Art): Slide {
   const C = art.P;
   const q = c.quality;
   const first = q.priorities[0];
-  const title = first ? `Fix first: ${lower(first.issue)}${q.priorities.length > 1 ? `, and ${q.priorities.length - 1} more` : ""}` : "No serious issues to fix first";
+  const title = first ? `${c.decision?.leadVerified ? "Address" : "Check"} ${first.ref} first · ${first.issue}` : "No serious issues to fix first";
   const { cv, done } = frame(art, "priorities", "Engineering · Priority issues", title, refText(c, "review", "risks"), `The left chart shows which parts of the system carry the most findings. The table lists the issues to act on first, in business terms, with the reference number used in the report. Detail: ${refText(c, "review", "risks")}.`);
   const lw = 400;
   cv.card(X, TOP, lw, 496, { shadow: true });
@@ -608,11 +648,11 @@ function testingSlide(c: DeckContent, art: Art): Slide {
 function actionsSlide(c: DeckContent, art: Art): Slide {
   const C = art.P;
   const now = c.actions.filter((a) => a.priority === "Now").length;
-  const title = now ? `${now} ${now === 1 ? "action" : "actions"} to start now will remove the most serious exposure` : c.actions.length ? "Nothing is urgent; here is what to plan" : "No actions are needed right now";
-  const { cv, done } = frame(art, "actions", "Action · Recommended plan", title, refText(c, "recs"), `Actions are grouped by urgency: Now addresses the most serious exposure, Next follows, Later is worth planning. Each shows why it matters and the reference used in the report. Detail: ${refText(c, "recs")}.`);
+  const title = now ? `${plural(now, "priority action")} to review first` : "Review the next change against the same criteria";
+  const { cv, done } = frame(art, "actions", "Action · Recommended plan", title, refText(c, "recs"), `${c.decision?.check ?? ""} Actions are grouped by urgency: Now addresses the most serious exposure, Next follows, Later is worth planning. Each shows why it matters and the reference used in the report. Detail: ${refText(c, "recs")}.`);
   const cols: ("Now" | "Next" | "Later")[] = ["Now", "Next", "Later"];
   const gap = 20, w = (CW - gap * 2) / 3;
-  const desc = { Now: "Start immediately", Next: "Within the quarter", Later: "Plan and schedule" };
+  const desc = { Now: "Verify the evidence first", Next: "Queue the next checks", Later: "Plan and schedule" };
   cols.forEach((p, i) => {
     const x = X + i * (w + gap);
     const color = priorityColor(C)[p];
@@ -700,16 +740,18 @@ function productSlide(c: DeckContent, art: Art): Slide | undefined {
  * project's colours with its logo and screenshots, from the images in `images`; otherwise it is drawn in Brody's own.
  * Footers (project, report reference, page number) are added last, when the page count is known.
  */
-export function layoutDeck(c: DeckContent, opts: { images?: Map<string, DeckImage>; brand?: boolean } = {}): DeckSlides {
+export function layoutDeck(c: DeckContent, opts: { images?: Map<string, DeckImage>; brand?: boolean; brief?: boolean } = {}): DeckSlides {
   const brand = opts.brand === false ? undefined : c.brand;
   const P = brand?.primary ? brandPalette(brand.primary.color, brand.secondary?.color) : { ...BRODY };
   const art = new Art(P, brand, opts.images ?? new Map());
-  const product = productSlide(c, art);
-  const slides: Slide[] = [titleSlide(c, art), summarySlide(c, art), ...(product ? [product] : []),
+  const product = opts.brief ? undefined : productSlide(c, art);
+  const slides: Slide[] = opts.brief
+    ? [titleSlide(c, art), summarySlide(c, art), c.flows.length ? flowsSlide(c, art) : capabilitiesSlide(c, art), decisionSlide(c, art), actionsSlide(c, art)]
+    : [titleSlide(c, art), summarySlide(c, art), ...(product ? [product] : []),
     numbersSlide(c, art), capabilitiesSlide(c, art), flowsSlide(c, art), dataSlide(c, art), riskSlide(c, art),
     scorecardSlide(c, art), architectureSlide(c, art), technologySlide(c, art), testingSlide(c, art), prioritiesSlide(c, art),
     actionsSlide(c, art)];
-  slides.push(coverageSlide(c, art, slides));
+  if (!opts.brief) slides.push(coverageSlide(c, art, slides));
   const total = slides.length;
   slides.forEach((s, i) => {
     if (s.dark) return;

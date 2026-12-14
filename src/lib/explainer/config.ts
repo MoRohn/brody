@@ -11,7 +11,7 @@ import { config } from "../config";
 
 export const EXECUTION_MODES = ["local", "cloud", "hybrid"] as const;
 export const PRIVACY_POLICIES = ["local-only", "ask", "allow"] as const;
-export const TTS_PROVIDER_IDS = ["macos", "windows", "piper", "espeak", "openai", "elevenlabs", "speechify", "synthetic"] as const;
+export const TTS_PROVIDER_IDS = ["kokoro", "macos", "windows", "piper", "espeak", "openai", "elevenlabs", "speechify", "synthetic"] as const;
 export type TtsProviderId = (typeof TTS_PROVIDER_IDS)[number];
 
 const int = (name: string, fallback: number) => {
@@ -47,6 +47,9 @@ export function explainerConfig() {
     ffprobe: process.env.FFPROBE_PATH || "ffprobe",
     manimPython: process.env.MANIM_PYTHON ? expandHome(process.env.MANIM_PYTHON) : defaultManimPython(),
     swiftc: process.env.SWIFTC_PATH || "swiftc",
+    kokoroDir: path.resolve(/*turbopackIgnore: true*/ process.env.BRODY_KOKORO_DIR || path.join(process.platform === "win32"
+      ? process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local")
+      : path.join(os.homedir(), ".local", "share"), "brody", "kokoro")),
     piperBin: process.env.PIPER_BIN || "piper",
     piperModel: process.env.PIPER_MODEL ? expandHome(process.env.PIPER_MODEL) : "",
     espeakBin: process.env.ESPEAK_BIN || "espeak-ng",

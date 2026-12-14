@@ -2,10 +2,11 @@
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { ExplainerPanel } from "@/components/explainer/panel";
-import { Chip, Empty, ErrorBox, Loading } from "@/components/ui";
+import { Chip, ErrorBox, Loading } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { api, useApi } from "@/lib/client";
-import type { ModeRecommendation } from "@/lib/explainer/types";
+import { openExplanation, errorText } from "@/components/explainer/hooks";
+import type { DurationMode, ModeRecommendation } from "@/lib/explainer/types";
 
 interface Row { id: string; sourceRunId: string; title: string; audience: string; router: ModeRecommendation; ready: { id: string; urls: Record<string, string | string[]>; durationMs?: number } | null; latest: { id: string; status: string } | null; updatedAt: number }
 interface SetupInfo { ffmpeg: string | null; ffmpegProblem: string | null; venv: string; autoSetup: { run: boolean; reason: string }; setup: { state: string; outcome?: string; message?: string; log: string[]; trigger?: string } }
@@ -74,6 +75,52 @@ function RoutingSettings() {
   );
 }
 
+const TIERS = [
+  { id: "quick", name: "Quick brief", time: "30–60 seconds", detail: "See the main task, a short trace and one question to check." },
+  { id: "standard", name: "Guided tour", time: "1–3 minutes", detail: "Follow the work through the system, its data and outside services." },
+  { id: "deep", name: "Deep dive", time: "3–10 minutes", detail: "Inspect the entry point, follow handoffs and examine tests and deployment clues." },
+] as const;
+
+function ProjectBriefing({ projectId, onOpen }: { projectId: string; onOpen: (id: string) => void }) {
+  const [tier, setTier] = useState<DurationMode>("standard");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const create = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const explanation = await openExplanation(projectId, { kind: "system" }, undefined, tier);
+      onOpen(explanation.id);
+    } catch (err) { setError(errorText(err)); }
+    finally { setBusy(false); }
+  };
+  return (
+    <section className="card space-y-3 p-4" aria-label="Create a project explainer">
+      <fieldset disabled={busy}>
+        <legend className="font-serif text-xl font-bold text-deep">How much detail do you want?</legend>
+        <p className="mt-1 text-sm text-muted">Start with the saved analysis. Preview the story and its sources before deciding whether to make a video.</p>
+        <div className="mt-4 grid gap-3 md:grid-cols-3">
+          {TIERS.map((t) => (
+            <label key={t.id} className={`cursor-pointer rounded-xl border p-3 transition-colors focus-within:ring-2 focus-within:ring-[var(--accent)] ${tier === t.id ? "border-[var(--accent)] bg-panel2" : "border-line hover:bg-panel2"}`}>
+              <span className="flex items-center gap-2 font-semibold">
+                <input type="radio" name="tier" value={t.id} checked={tier === t.id} onChange={() => setTier(t.id)} className="accent-[var(--accent)]" />
+                {t.name}
+              </span>
+              <span className="my-2 block text-xs font-semibold text-muted">{t.time}</span>
+              <span className="block text-sm">{t.detail}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className="flex flex-wrap items-center gap-3">
+        <button className="btn btn-primary" disabled={busy} aria-busy={busy} onClick={create} data-testid="create-project-explainer"><Icon name="sparkle" size={16} />{busy ? "Preparing preview" : "Preview explainer"}</button>
+        <p className="max-w-prose text-xs text-muted">The preview is saved locally. Video times are targets. Brody skips chapters that lack evidence.</p>
+      </div>
+      {error && <p role="alert" className="text-sm" style={{ color: "var(--crit)" }}>{error}</p>}
+    </section>
+  );
+}
+
 export default function ExplainersPage() {
   const { id } = useParams<{ id: string }>();
   const params = useSearchParams();
@@ -88,15 +135,16 @@ export default function ExplainersPage() {
           <h1 className="font-serif text-2xl font-bold">Explainers</h1>
           <button className="btn" aria-pressed={settings} onClick={() => setSettings(!settings)}><Icon name="gear" size={15} />Voice &amp; privacy</button>
         </div>
-        <p className="text-sm text-muted">Every explanation Brody has made for this project: clear text, a diagram, an interactive explainer and a narrated video, all from the same grounded result. Use <strong>Explain</strong> on any answer in Ask Repository or on any level of the System Explanation to make a new one.</p>
         {settings && <RoutingSettings />}
-        {open && <ExplainerPanel key={open} projectId={id} explanationId={open} initialTab="video" onClose={() => router.push(`/p/${id}/explainers`)} />}
+        {open ? <ExplainerPanel key={open} projectId={id} explanationId={open} initialTab={params.get("preview") ? "text" : "video"} onClose={() => router.push(`/p/${id}/explainers`)} />
+          : <ProjectBriefing key={id} projectId={id} onOpen={(eid) => { list.reload(); router.push(`/p/${id}/explainers?e=${eid}&preview=1`); }} />}
+        <h2 className="font-serif text-xl font-bold">Saved explainers</h2>
         {list.error && <ErrorBox error={list.error} />}
         {list.loading && !list.data && <Loading />}
-        {list.data && list.data.explanations.length === 0 && <Empty title="No explainers yet">Ask the repository a question, then choose Explain ▾ under the answer.</Empty>}
+        {list.data && list.data.explanations.length === 0 && <p className="text-sm text-muted">Your first preview will appear here. You can also choose Explain on a file, an area or an Ask answer.</p>}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {list.data?.explanations.map((e) => (
-            <button key={e.id} className={`card overflow-hidden text-left transition hover:border-[var(--accent)] ${open === e.id ? "!border-[var(--accent)]" : ""}`} onClick={() => router.push(`/p/${id}/explainers?e=${e.id}`)} data-testid="explainer-card">
+            <button key={e.id} className={`card overflow-hidden text-left transition hover:border-[var(--accent)] ${open === e.id ? "!border-[var(--accent)]" : ""}`} onClick={() => router.push(`/p/${id}/explainers?e=${e.id}${e.latest || e.ready ? "" : "&preview=1"}`)} data-testid="explainer-card">
               <div className="flex aspect-video items-center justify-center bg-[#0B1822]">{typeof e.ready?.urls.thumbnail === "string" ? (
                 // eslint-disable-next-line @next/next/no-img-element -- a generated thumbnail served by the API
                 <img src={e.ready.urls.thumbnail} alt="" className="h-full w-full object-cover" />
@@ -106,7 +154,7 @@ export default function ExplainersPage() {
                 <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
                   <span>{SOURCE_LABEL[e.sourceRunId.split(":")[0]] ?? e.sourceRunId}</span>
                   {e.ready ? <Chip tone="ok">video ready</Chip> : e.latest ? <Chip tone={e.latest.status === "failed" ? "danger" : "info"}>{e.latest.status}</Chip> : <Chip>no video</Chip>}
-                  <span>video value {Math.round(e.router.videoValueScore * 100)}%</span>
+                  {e.sourceRunId.startsWith("system:") && <Chip tone="info">{TIERS.find(t => t.id === e.sourceRunId.split(":")[1])?.name}</Chip>}
                 </div>
               </div>
             </button>

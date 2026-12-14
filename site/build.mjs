@@ -43,6 +43,9 @@ for (const name of unique) {
 
 if (!hasWebp) html = html.replaceAll(".webp", ".png");
 
+for (const name of ["sample-shop.mp4", "sample-shop.vtt"]) {
+  cpSync(join(siteDir, "media", name), join(dist, "media", name));
+}
 const og = join(siteDir, "media", "og.jpg");
 const social = join(root, "docs", "brand", "social-preview.png");
 cpSync(og, join(dist, "media", "og.jpg"));
@@ -75,6 +78,9 @@ const required = [
   'id="example"',
   "media/invoice-review.",
   "media/migration.",
+  "media/sample-shop.mp4",
+  "media/sample-shop.vtt",
+  "docs/validation/BRIEFINGS.md",
   "docs/validation/PUBLIC_REVIEW.md",
   "docs/validation/public-review-results.json",
   "MIT License",
@@ -95,7 +101,7 @@ for (const phrase of required) {
 const built = readFileSync(join(dist, "index.html"), "utf8");
 const css = readFileSync(join(dist, "styles.css"), "utf8");
 const refs = new Set();
-for (const match of built.matchAll(/(?:src|href)="([^"]+)"/g)) refs.add(match[1]);
+for (const match of built.matchAll(/(?:src|href|poster)="([^"]+)"/g)) refs.add(match[1]);
 for (const match of css.matchAll(/url\("([^"]+)"\)/g)) refs.add(match[1]);
 for (const ref of refs) {
   if (/^(https?:|mailto:|#|data:)/.test(ref)) continue;

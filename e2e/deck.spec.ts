@@ -40,11 +40,11 @@ test("the executive deck: a pipeline step, a page with a live preview, and three
   await expect(frame.locator(".slide").first()).toBeVisible();
   if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, "deck-page.png") }); }
 
-  const download = async (format: string, testId: string) => {
+  const download = async (format: string, testId: string, stem = "executive-summary") => {
     const [d] = await Promise.all([page.waitForEvent("download"), page.getByTestId(testId).click()]);
     const file = path.join(os.tmpdir(), `deck-${Date.now()}-${d.suggestedFilename()}`);
     await d.saveAs(file);
-    expect(d.suggestedFilename()).toMatch(new RegExp(`-executive-summary\\.${format}$`));
+    expect(d.suggestedFilename()).toMatch(new RegExp(`-${stem}\\.${format}$`));
     return fs.readFileSync(file);
   };
   const pptx = await download("pptx", "dl-deck-pptx");
@@ -54,6 +54,17 @@ test("the executive deck: a pipeline step, a page with a live preview, and three
   expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
   const html = await download("html", "dl-deck-html");
   expect(html.toString()).toContain("Executive summary");
+
+  await page.getByRole("button", { name: /Decision brief/ }).click();
+  await expect(frame.locator("#count")).toHaveText("1 / 5");
+  await expect(page.getByTestId("deck-outline").getByRole("button")).toHaveCount(5);
+  await page.getByTestId("deck-outline").getByRole("button").nth(3).click();
+  await expect(frame.locator(".slide.on")).toContainText("Evidence to bring back");
+  await expect(page.getByTestId("deck-hero-pptx")).toHaveAttribute("href", /brief=1/);
+  const decision = await download("html", "dl-deck-html", "decision-brief");
+  expect(decision.toString().match(/<section class="slide"/g)).toHaveLength(5);
+  await page.getByRole("button", { name: "Full deck" }).click();
+  await expect(frame.locator("#count")).toHaveText("1 / 14");
 
   // With JavaScript off (or blocked) the deck must still be readable: every slide is shown, one under the other.
   const bare = await browser.newContext({ javaScriptEnabled: false });

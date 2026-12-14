@@ -25,9 +25,9 @@ const cache = new Map<string, { at: number; file: DeckFile }>();
 const CACHE_MAX = 9;
 
 /** Whether a deck is drawn with the project's own branding (when its repository has any) or in Brody's style. */
-export interface DeckOptions { brand?: boolean }
+export interface DeckOptions { brand?: boolean; brief?: boolean }
 
-const layout = (content: DeckContent, o: DeckOptions) => layoutDeck(content, { brand: o.brand !== false, images: o.brand === false ? undefined : loadBrandImages(content.brand) });
+const layout = (content: DeckContent, o: DeckOptions) => layoutDeck(content, { brief: o.brief, brand: o.brand !== false, images: o.brand === false ? undefined : loadBrandImages(content.brand) });
 
 /** The laid-out slides for a project: the same shapes every format draws. */
 export function deckSlides(projectId: string, o: DeckOptions = {}): DeckSlides {
@@ -55,12 +55,12 @@ export function deckOutline(projectId: string, o: DeckOptions = {}): DeckOutline
 /** One deck file. Content comes from the snapshot the analysis stored, so the deck matches the report it was built with. */
 export async function exportDeck(projectId: string, format: DeckFormat, o: DeckOptions = {}): Promise<DeckFile> {
   const content: DeckContent = ensureDeckContent(projectId);
-  const key = `${projectId}:${content.generatedAt}:${format}:${o.brand === false ? "plain" : "brand"}`;
+  const key = `${projectId}:${content.generatedAt}:${format}:${o.brief ? "brief" : "full"}:${o.brand === false ? "plain" : "brand"}`;
   const hit = cache.get(key);
   if (hit) return hit.file;
   const project = getDb().select({ name: schema.projects.name }).from(schema.projects).where(eq(schema.projects.id, projectId)).get();
   const slides = layout(content, o);
-  const stem = `${safe(project?.name ?? content.project.name)}-executive-summary`;
+  const stem = `${safe(project?.name ?? content.project.name)}-${o.brief ? "decision-brief" : "executive-summary"}`;
   let file: DeckFile;
   if (format === "html") file = { body: buildDeckHtml(slides), contentType: DECK_CONTENT_TYPES.html, filename: `${stem}.html` };
   else if (format === "pdf") file = { body: await renderDeckPdf(slides), contentType: DECK_CONTENT_TYPES.pdf, filename: `${stem}.pdf` };

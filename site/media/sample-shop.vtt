@@ -1,0 +1,56 @@
+WEBVTT
+
+1
+00:00:00.060 --> 00:00:01.370
+How does sample-shop work?
+
+2
+00:00:01.973 --> 00:00:06.422
+The project describes its purpose as
+“Order taking backend that charges
+
+3
+00:00:06.422 --> 00:00:10.273
+customers through Stripe and
+stores orders in PostgreSQL”.
+
+4
+00:00:10.767 --> 00:00:15.117
+The test expects 199 from toCents(1.99).
+
+5
+00:00:15.485 --> 00:00:19.205
+The static model for toCents
+matches the one supported example.
+
+6
+00:00:19.583 --> 00:00:21.213
+Other inputs remain unchecked.
+
+7
+00:00:21.767 --> 00:00:25.517
+Begin at POST /api/orders in orders.ts.
+
+8
+00:00:25.915 --> 00:00:28.695
+Follow createOrder into orderService.ts.
+
+9
+00:00:29.028 --> 00:00:33.018
+The last step shown here is
+calculateTotal in pricing.ts.
+
+10
+00:00:33.573 --> 00:00:39.143
+One finding needs confirmation — Likely
+secret committed in src/config.ts.
+
+11
+00:00:39.468 --> 00:00:43.558
+Check the evidence for SEC-001
+before making a change.
+
+12
+00:00:44.067 --> 00:00:48.377
+When POST /api/orders changes,
+which step should you test first?

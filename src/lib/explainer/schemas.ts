@@ -8,6 +8,7 @@ export const durationSchema = z.enum(["quick", "standard", "deep"]);
 export const createSchema = z.object({
   projectId: z.string().min(4).max(64),
   source: sourceSchema,
+  tier: durationSchema.optional(),
   audience: audienceSchema.optional(),
   intent: z.string().max(500).optional(),
   reuse: z.boolean().optional(),
